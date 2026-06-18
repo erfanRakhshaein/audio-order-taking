@@ -6,11 +6,12 @@ from vosk import Model, KaldiRecognizer
 import io
 import wave
 from thefuzz import fuzz, process
-from datetime import datetime
+from collections import defaultdict
 from w2n import get_numbers
+
 app = Flask(__name__)
-app.secret_key = 'your-secret-key-here'  # Required for session
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max
+app.secret_key = 'your-secret-key-here'
+app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 
 # Initialize Vosk model
 model_path = "/home/eniac/RES/vosk-model-fa-0.5"
@@ -21,7 +22,6 @@ else:
     model = Model(model_path)
     print("Vosk model loaded successfully")
 
-# Menu data
 MENU = {
     "foods": [
         {
@@ -76,11 +76,6 @@ MENU = {
     ]
 }
 
-# Extract food names for matching
-FOOD_NAMES = [item['name'].lower() for item in MENU['foods']]
-FOOD_DICT = {item['name'].lower(): item for item in MENU['foods']}
-
-# Keywords for quantity and action detection
 QUANTITY_KEYWORDS = {
     'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
     'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
@@ -89,66 +84,131 @@ QUANTITY_KEYWORDS = {
     'a': 1, 'an': 1
 }
 
-ACTION_KEYWORDS = ['add', 'order', 'get', 'i want', 'i would like', 'please', 'can i have']
-
-def match_food_item(transcription):
+def match_food_items(transcription):
     """
-    Match transcribed text to menu items using fuzzy logic
-    Returns: (matched_item, confidence_score, quantity)
+    Match transcribed text to menu items with proper disambiguation
+    Returns: (matches, ambiguous, confidence)
     """
     if not transcription:
-        return None, 0, 1
+        return [], False, 0
     
     text = transcription.lower().strip()
     
-    # Extract quantity if mentioned
+    # Extract quantity
     quantity = 1
-    numbers_in_ord = get_numbers(text)
-    if numbers_in_ord:
-        quantity=numbers_in_ord
-    # words = text.split()
-    # for i, word in enumerate(words):
-    #     if word in QUANTITY_KEYWORDS:
-    #         quantity = QUANTITY_KEYWORDS[word]
-    #         # Remove quantity word from text for better matching
-    #         words.pop(i)
-    #         text = ' '.join(words)
-    #         break
+    words = text.split()
+    for i, word in enumerate(words):
+        if word in QUANTITY_KEYWORDS:
+            quantity = QUANTITY_KEYWORDS[word]
+            words.pop(i)
+            text = ' '.join(words)
+            break
     
-    # Remove action keywords
-    for keyword in ACTION_KEYWORDS:
-        text = text.replace(keyword, '').strip()
+    # Remove common filler words
+    filler_words = ['i', 'want', 'would', 'like', 'please', 'can', 'have', 
+                   'get', 'order', 'me', 'a', 'an', 'the', 'some', 'for']
+    cleaned_words = [w for w in text.split() if w not in filler_words]
+    cleaned_text = ' '.join(cleaned_words)
     
-    # Find the best match using fuzzy matching
-    best_match = None
-    best_score = 0
+    print(f"\n🔍 Matching: '{cleaned_text}'")
     
-    for food_name in FOOD_NAMES:
-        # Calculate similarity
-        score = fuzz.ratio(text, food_name)
-        # Also check partial match
-        partial_score = fuzz.partial_ratio(text, food_name)
-        # Use the higher of the two scores
-        final_score = max(score, partial_score)
+    # Score all items
+    scored_items = []
+    
+    for item in MENU['foods']:
+        # Skip unavailable items
+        if not item.get('available', True):
+            print(f"  ⚠️ {item['name']}: Unavailable - skipped")
+            continue
+            
+        # Calculate multiple scores
+        name_score = fuzz.ratio(cleaned_text, item['name'].lower())
+        name_partial = fuzz.partial_ratio(cleaned_text, item['name'].lower())
         
-        if final_score > best_score:
-            best_score = final_score
-            best_match = food_name
+        # Check keyword matches
+        keyword_scores = []
+        for keyword in item.get('keywords', []):
+            keyword_scores.append(fuzz.ratio(cleaned_text, keyword.lower()))
+            keyword_scores.append(fuzz.partial_ratio(cleaned_text, keyword.lower()))
+        
+        # If we have keywords, use the best keyword score
+        keyword_best = max(keyword_scores) if keyword_scores else 0
+        
+        # Also check individual word matches
+        word_scores = []
+        for word in cleaned_text.split():
+            if len(word) > 2:  # Only meaningful words
+                word_scores.append(fuzz.ratio(word, item['name'].lower()))
+                for keyword in item.get('keywords', []):
+                    word_scores.append(fuzz.ratio(word, keyword.lower()))
+        
+        word_best = max(word_scores) if word_scores else 0
+        
+        # Combine scores with weights
+        final_score = max(
+            name_score * 1.0,
+            name_partial * 0.9,
+            keyword_best * 0.8,
+            word_best * 0.6
+        )
+        
+        # Boost score if the item name appears as a substring
+        if item['name'].lower() in cleaned_text:
+            final_score = max(final_score, 95)
+        
+        # Boost score if keywords appear
+        for keyword in item.get('keywords', []):
+            if keyword.lower() in cleaned_text:
+                final_score = max(final_score, 90)
+        
+        scored_items.append((item, final_score))
+        
+        print(f"  {item['name']}: {final_score:.1f}%")
     
-    # Only accept matches with confidence > 60%
-    if best_score < 60:
-        return None, best_score, quantity
+    # Sort by score descending
+    scored_items.sort(key=lambda x: x[1], reverse=True)
     
-    # Check if item is available
-    item = FOOD_DICT.get(best_match)
-    if item and not item.get('available', True):
-        return item, best_score, quantity
+    # Filter by threshold (70%)
+    threshold = 70
+    good_matches = [(item, score) for item, score in scored_items if score >= threshold]
     
-    return item, best_score, quantity
+    print(f"\n📊 Good matches (>= {threshold}%): {len(good_matches)}")
+    for item, score in good_matches:
+        print(f"  ✅ {item['name']}: {score:.1f}%")
+    
+    if not good_matches:
+        # If no matches above threshold, try lower threshold but mark as low confidence
+        threshold_low = 50
+        low_matches = [(item, score) for item, score in scored_items if score >= threshold_low]
+        if low_matches:
+            print(f"  ⚠️ Low confidence match: {low_matches[0][0]['name']} ({low_matches[0][1]:.1f}%)")
+            return [low_matches[0]], False, low_matches[0][1]
+        print("  ❌ No matches found")
+        return [], False, 0
+    
+    # Check for ambiguity
+    if len(good_matches) > 1:
+        top_score = good_matches[0][1]
+        second_score = good_matches[1][1]
+        
+        # If top score is more than 20% better than second, it's clear
+        if top_score - second_score > 20:
+            print(f"  🎯 Clear winner: {good_matches[0][0]['name']} ({top_score:.1f}%)")
+            print(f"     (Second best: {good_matches[1][0]['name']} ({second_score:.1f}%) - diff: {top_score - second_score:.1f}%)")
+            return [good_matches[0]], False, top_score
+        
+        # Otherwise, it's ambiguous - return all matches
+        print(f"  🤔 Ambiguous: {len(good_matches)} items with close scores")
+        for item, score in good_matches:
+            print(f"     {item['name']}: {score:.1f}%")
+        return good_matches, True, top_score
+    
+    # Single match
+    print(f"  🎯 Single match: {good_matches[0][0]['name']} ({good_matches[0][1]:.1f}%)")
+    return good_matches, False, good_matches[0][1]
 
 @app.route('/')
 def index():
-    # Initialize cart in session
     if 'cart' not in session:
         session['cart'] = []
     return render_template('index.html', menu=MENU['foods'])
@@ -156,27 +216,36 @@ def index():
 @app.route('/upload_audio', methods=['POST'])
 def upload_audio():
     try:
-        # Get the audio data from the request
         audio_data = request.json.get('audio_data')
         if not audio_data:
             return jsonify({'error': 'No audio data received'}), 400
         
-        # Decode base64 audio data
         audio_bytes = base64.b64decode(audio_data.split(',')[1])
-        
-        # Transcribe from in-memory WAV
         transcription = transcribe_audio_memory(audio_bytes)
         
-        # Match to menu item
-        matched_item, confidence, quantity = match_food_item(transcription)
+        print(f"\n📝 Transcription: '{transcription}'")
+        
+        # Match to menu items with disambiguation
+        matches, ambiguous, confidence = match_food_items(transcription)
+        
+        # Extract quantity from transcription
+        quantity = 1
+        nums_in_ord = get_numbers(transcription)
+        if nums_in_ord:
+            quantity=nums_in_ord
+        # for word in transcription.lower().split():
+        #     if word in QUANTITY_KEYWORDS:
+        #         quantity = QUANTITY_KEYWORDS[word]
+        #         break
         
         return jsonify({
             'success': True,
             'transcription': transcription,
-            'matched_item': matched_item,
+            'matches': [{'item': item, 'score': score} for item, score in matches],
+            'ambiguous': ambiguous,
             'confidence': confidence,
             'quantity': quantity,
-            'has_match': matched_item is not None
+            'has_match': len(matches) > 0
         })
         
     except Exception as e:
@@ -184,9 +253,6 @@ def upload_audio():
         return jsonify({'error': str(e)}), 500
 
 def transcribe_audio_memory(audio_bytes):
-    """
-    Transcribe audio from in-memory bytes (WAV format)
-    """
     if model is None:
         return "Model not available"
     
@@ -236,20 +302,16 @@ def add_to_cart():
         item_id = data.get('item_id')
         quantity = data.get('quantity', 1)
         
-        # Find the item in menu
         item = next((f for f in MENU['foods'] if f['id'] == item_id), None)
         if not item:
             return jsonify({'error': 'Item not found'}), 404
         
-        # Check availability
         if not item.get('available', True):
             return jsonify({'error': 'Item is not available'}), 400
         
-        # Add to cart (session)
         if 'cart' not in session:
             session['cart'] = []
         
-        # Check if item already in cart
         for cart_item in session['cart']:
             if cart_item['id'] == item_id:
                 cart_item['quantity'] += quantity
@@ -260,7 +322,6 @@ def add_to_cart():
                     'cart': session['cart']
                 })
         
-        # Add new item
         session['cart'].append({
             'id': item['id'],
             'name': item['name'],
@@ -306,10 +367,8 @@ def checkout():
         if not cart:
             return jsonify({'error': 'Cart is empty'}), 400
         
-        # Calculate total
         total = sum(item['price'] * item['quantity'] for item in cart)
         
-        # Clear cart
         session['cart'] = []
         session.modified = True
         

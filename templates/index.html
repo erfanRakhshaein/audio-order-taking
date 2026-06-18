@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Voice Ordering System</title>
     <style>
+        /* Previous styles remain the same */
         * {
             margin: 0;
             padding: 0;
@@ -159,10 +160,19 @@
             color: #0c5460;
         }
         
+        .match-result.warning {
+            display: block;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        
         .match-actions {
             display: none;
             gap: 10px;
             margin-top: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
         }
         
         .match-actions.show {
@@ -207,6 +217,57 @@
         .btn-warning {
             background: #ffc107;
             color: #333;
+        }
+        
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #4facfe;
+            color: #4facfe;
+        }
+        
+        .btn-outline:hover {
+            background: #4facfe;
+            color: white;
+        }
+        
+        .disambiguation-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .disambiguation-option {
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .disambiguation-option:hover {
+            border-color: #4facfe;
+            background: #f0f7ff;
+            transform: translateY(-2px);
+        }
+        
+        .disambiguation-option .option-name {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .disambiguation-option .option-price {
+            color: #28a745;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        
+        .disambiguation-option .option-confidence {
+            font-size: 12px;
+            color: #999;
+            margin-top: 3px;
         }
         
         .menu-grid {
@@ -307,13 +368,6 @@
             display: none;
         }
         
-        .debug-info {
-            font-size: 12px;
-            color: #999;
-            margin-top: 10px;
-            font-family: monospace;
-        }
-        
         @media (max-width: 768px) {
             .container {
                 grid-template-columns: 1fr;
@@ -344,6 +398,7 @@
                 </div>
                 
                 <div id="matchResult" class="match-result"></div>
+                <div id="disambiguationContainer"></div>
                 
                 <div id="matchActions" class="match-actions">
                     <button id="confirmBtn" class="btn btn-success">✅ Confirm Order</button>
@@ -391,14 +446,17 @@
                 this.mediaRecorder = null;
                 this.audioChunks = [];
                 this.isRecording = false;
-                this.currentMatch = null;
+                this.currentMatches = [];
                 this.currentQuantity = 1;
+                this.selectedItemId = null;
+                this.isAmbiguous = false;
                 
                 this.recordBtn = document.getElementById('recordBtn');
                 this.statusText = document.getElementById('statusText');
                 this.transcriptionBox = document.getElementById('transcriptionBox');
                 this.matchResult = document.getElementById('matchResult');
                 this.matchActions = document.getElementById('matchActions');
+                this.disambiguationContainer = document.getElementById('disambiguationContainer');
                 this.errorDiv = document.getElementById('errorDiv');
                 this.cartItems = document.getElementById('cartItems');
                 this.cartTotal = document.getElementById('cartTotal');
@@ -418,7 +476,6 @@
                 this.cancelBtn.addEventListener('click', () => this.resetMatch());
                 this.checkoutBtn.addEventListener('click', () => this.checkout());
                 
-                // Check browser support
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     this.showError('Your browser does not support audio recording.');
                     this.recordBtn.disabled = true;
@@ -576,31 +633,44 @@
                 this.transcriptionBox.textContent = text;
                 this.transcriptionBox.classList.remove('placeholder');
                 
-                if (data.has_match && data.matched_item) {
-                    this.currentMatch = data.matched_item;
+                if (data.has_match && data.matches.length > 0) {
+                    this.currentMatches = data.matches;
                     this.currentQuantity = data.quantity || 1;
+                    this.isAmbiguous = data.ambiguous;
                     
-                    this.matchResult.className = 'match-result success';
-                    this.matchResult.innerHTML = `
-                        <strong>✅ Found match!</strong><br>
-                        Item: <strong>${data.matched_item.name}</strong><br>
-                        Price: $${(data.matched_item.price/100).toFixed(2)}<br>
-                        Quantity: ${this.currentQuantity}<br>
-                        Confidence: ${data.confidence}%
-                    `;
-                    this.matchResult.style.display = 'block';
-                    this.matchActions.className = 'match-actions show';
-                    
-                    this.statusText.textContent = '✅ Order detected! Confirm or retry.';
-                    this.statusText.style.color = '#28a745';
-                } else if (data.has_match === false) {
+                    if (data.ambiguous) {
+                        // Show disambiguation UI
+                        this.showDisambiguation(data.matches);
+                    } else {
+                        // Single match - show confirmation
+                        const match = data.matches[0];
+                        this.selectedItemId = match.item.id;
+                        
+                        this.matchResult.className = 'match-result success';
+                        this.matchResult.innerHTML = `
+                            <strong>✅ Found match!</strong><br>
+                            Item: <strong>${match.item.name}</strong><br>
+                            Price: $${(match.item.price/100).toFixed(2)}<br>
+                            Quantity: ${this.currentQuantity}<br>
+                            Confidence: ${Math.round(match.score)}%
+                        `;
+                        this.matchResult.style.display = 'block';
+                        this.disambiguationContainer.innerHTML = '';
+                        this.matchActions.className = 'match-actions show';
+                        
+                        this.statusText.textContent = '✅ Order detected! Confirm or retry.';
+                        this.statusText.style.color = '#28a745';
+                    }
+                } else {
+                    // No match found
                     this.matchResult.className = 'match-result error';
                     this.matchResult.innerHTML = `
                         <strong>❌ No match found</strong><br>
                         Please try again with a clearer order.
-                        ${data.confidence > 0 ? `<br>Best match confidence: ${data.confidence}%` : ''}
+                        ${data.confidence > 0 ? `<br>Best match confidence: ${Math.round(data.confidence)}%` : ''}
                     `;
                     this.matchResult.style.display = 'block';
+                    this.disambiguationContainer.innerHTML = '';
                     this.matchActions.className = 'match-actions show';
                     this.matchActions.querySelectorAll('button').forEach(btn => {
                         if (btn.id !== 'retryBtn') btn.style.display = 'none';
@@ -611,15 +681,81 @@
                 }
             }
             
+            showDisambiguation(matches) {
+                this.matchResult.className = 'match-result warning';
+                this.matchResult.innerHTML = `
+                    <strong>🤔 Multiple items found!</strong><br>
+                    Please select which one you want:
+                `;
+                this.matchResult.style.display = 'block';
+                
+                // Create disambiguation options
+                let html = '<div class="disambiguation-options">';
+                matches.forEach((match) => {
+                    const item = match.item;
+                    const isAvailable = item.available !== false;
+                    html += `
+                        <div class="disambiguation-option" onclick="voiceOrder.selectDisambiguation(${item.id})" 
+                             style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
+                            <div class="option-name">${item.name}</div>
+                            <div class="option-price">$${(item.price/100).toFixed(2)}</div>
+                            <div class="option-confidence">Match: ${Math.round(match.score)}%</div>
+                            ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ Unavailable</div>' : ''}
+                        </div>
+                    `;
+                });
+                html += '</div>';
+                
+                this.disambiguationContainer.innerHTML = html;
+                this.matchActions.className = 'match-actions show';
+                // Hide confirm button until selection is made
+                this.confirmBtn.style.display = 'none';
+                
+                this.statusText.textContent = '🤔 Please select an item from the options above';
+                this.statusText.style.color = '#856404';
+            }
+            
+            selectDisambiguation(itemId) {
+                // Find the selected item
+                const match = this.currentMatches.find(m => m.item.id === itemId);
+                if (!match) return;
+                
+                // Check availability
+                if (match.item.available === false) {
+                    this.showError('This item is currently unavailable');
+                    return;
+                }
+                
+                this.selectedItemId = itemId;
+                
+                // Update match result
+                this.matchResult.className = 'match-result success';
+                this.matchResult.innerHTML = `
+                    <strong>✅ Selected: ${match.item.name}</strong><br>
+                    Price: $${(match.item.price/100).toFixed(2)}<br>
+                    Quantity: ${this.currentQuantity}
+                `;
+                
+                // Show confirm button
+                this.confirmBtn.style.display = '';
+                this.disambiguationContainer.innerHTML = '';
+                
+                this.statusText.textContent = '✅ Item selected! Confirm to add to cart.';
+                this.statusText.style.color = '#28a745';
+            }
+            
             async confirmOrder() {
-                if (!this.currentMatch) return;
+                if (!this.selectedItemId) {
+                    this.showError('Please select an item first');
+                    return;
+                }
                 
                 try {
                     const response = await fetch('/add_to_cart', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            item_id: this.currentMatch.id,
+                            item_id: this.selectedItemId,
                             quantity: this.currentQuantity
                         })
                     });
@@ -627,7 +763,8 @@
                     const data = await response.json();
                     
                     if (data.success) {
-                        this.showSuccess(`Added ${this.currentQuantity} ${this.currentMatch.name} to cart!`);
+                        const item = this.currentMatches.find(m => m.item.id === this.selectedItemId);
+                        this.showSuccess(`Added ${this.currentQuantity} ${item.item.name} to cart!`);
                         this.loadCart();
                         this.resetMatch();
                     } else {
@@ -640,11 +777,15 @@
             }
             
             resetMatch() {
-                this.currentMatch = null;
+                this.currentMatches = [];
                 this.currentQuantity = 1;
+                this.selectedItemId = null;
+                this.isAmbiguous = false;
                 this.matchResult.style.display = 'none';
                 this.matchResult.className = 'match-result';
                 this.matchActions.className = 'match-actions';
+                this.disambiguationContainer.innerHTML = '';
+                this.confirmBtn.style.display = '';
                 this.matchActions.querySelectorAll('button').forEach(btn => {
                     btn.style.display = '';
                 });
