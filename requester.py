@@ -1,0 +1,204 @@
+import  requests
+from enc import encode_array, decode_array
+from datetime import datetime, timezone
+
+def curr_time_formatted():
+    now_utc = datetime.now(timezone.utc)
+    formatted_time = now_utc.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return formatted_time
+
+def make_token(clerk_id):
+    token_array={
+        "username":"helper_ai",
+        "password":"helper_ai%(!1111ST@H*",
+        "ClerkID":int(clerk_id),
+        "timestamp":curr_time_formatted()
+    }
+    token = encode_array(token_array,'HXP6kx22QDNNg7qTZ8VC1za4dgrF4qvs')
+    return token
+#____________________________________________________________________READ FUNDAMENTAL INFO (CODDING)
+def get_configs(base_url, clerk_id, config_names):
+    url = f"{base_url}/api/config/get-config"
+    body = {
+    "config_names": config_names
+    }
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+
+    rsp = requests.post(url,headers=headers, json=body)
+    return rsp.text
+
+def list_roomkinds(base_url, clerk_id):
+    url  = f"{base_url}/api/reception/room-kinds/list?per_page=100&page=1"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+def list_hotel_rooms(base_url, clerk_id, inactive=0, record_per_page=100, page=1):
+    url = f"{base_url}/api/reception/rooms?RoomDisActivity={inactive}&per_page={record_per_page}&page={page}&with[]=roomKind&with[]=roomStatus"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+def list_engineering_units(base_url, clerk_id, record_per_page=100, page=1):
+    url = f"{base_url}/api/engineering/unit/index?per_page={record_per_page}&page={page}"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+def get_all_pda(base_url, clerk_id):
+    url = f"{base_url}/api/restaurant/rack/get-all-pda"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+#____________________________________________________________________READ DATA (DATA)
+def read_register_list(base_url, clerk_id, today_checkout):
+    url = f"{base_url}/api/reception/registers?search=&CheckoutStatus=0&today_checkout={today_checkout}&page=0"
+    print(f"attempting url {url}, clerk = {clerk_id} and today checkout = {today_checkout}")#LOG
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+ROOMS_DEFAULT=[{"room_kind_id":5,"adult_count":0,"room_kind_bed":2,"room_kind_bed_extra":0,"id":"a0.00159277384782186b","child_count":0,"from_date":"2025-10-18","to_date":"2025-10-19","nights":1,"rate":0,"amount":0,"short_name_room_kind":"J-Twin","count":0},{"room_kind_id":4,"adult_count":0,"room_kind_bed":4,"room_kind_bed_extra":2,"id":"a0.12321588937961936b","child_count":0,"from_date":"2025-10-18","to_date":"2025-10-19","nights":1,"rate":0,"amount":0,"short_name_room_kind":"ex+","count":0},{"room_kind_id":3,"adult_count":0,"room_kind_bed":4,"room_kind_bed_extra":2,"id":"a0.4023633566143221b","child_count":0,"from_date":"2025-10-18","to_date":"2025-10-19","nights":1,"rate":0,"amount":0,"short_name_room_kind":"EXECUTIVE","count":0},{"room_kind_id":2,"adult_count":0,"room_kind_bed":4,"room_kind_bed_extra":1,"id":"a0.5507034009506442b","child_count":0,"from_date":"2025-10-18","to_date":"2025-10-19","nights":1,"rate":0,"amount":0,"short_name_room_kind":"SENIOR","count":0},{"room_kind_id":1,"adult_count":0,"room_kind_bed":2,"room_kind_bed_extra":0,"id":"a0.18195733681040793b","child_count":0,"from_date":"2025-10-18","to_date":"2025-10-19","nights":1,"rate":0,"amount":0,"short_name_room_kind":"JUNIOR","count":0}]
+def get_reserve_availability_on_date(base_url, clerk_id, room_items=ROOMS_DEFAULT):
+    url = f"{base_url}/api/reservation/reservation/get-reserve-ability-on-date"
+    body = {
+      "reservation_kind_id": 1,
+      "reservation_method_id": 1,
+      "check_in_travel_with_id": 0,
+      "check_out_travel_with_id": 0,
+      "Lunch_FullBoard": 0,
+      "person_night_rate": None,
+      "person_night_rate_status": 0,
+      "guest_type_id": 0,
+      "breakfast": 1,
+      "lunch": 0,
+      "dinner": 0,
+      "input_view_kind": 1,
+      "CurrencyID": 0,
+      "room_items": room_items,
+      "nationality_id": 67,
+      "is_company_changed": False,
+      "is_currency_changed": False
+    }
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+
+    rsp = requests.post(url,headers=headers, json=body)
+    return rsp.json()
+
+def list_engineering_tasks(base_url, clerk_id, status=0, records_per_page=100, page=1):
+    url = f"{base_url}/api/engineering/failure-item/index?per_page=100&page=1&status=0"
+    headers = {
+        "accept": "application/json",
+        "X-IP-Table-Authorization": make_token(clerk_id),
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+def list_restaurant_foods(base_url, clerk_id, pda_id):
+    url = f"{base_url}/api/restaurant/rack/get-foods?RestaurantFoods_Pda_ID={pda_id}"
+    headers = {
+        "accept": "application/json",
+        "X-IP-Table-Authorization": make_token(clerk_id),
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+#____________________________________________________________________READ REPORTS (META DATA)
+def read_occupancy_percentage(base_url,clerk_id,from_date, to_date):
+    url = f"{base_url}/api/reservation/reports/occupancy?from_date={from_date}&to_date={to_date}&page=1"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+def read_past15days_roomkind_sales(base_url, clerk_id):
+    url  = f"{base_url}/api/widgets/room-kinds-sale-report"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    rsp = requests.get(url, headers=headers)
+    return rsp.json()
+
+#____________________________________________________________________ACTIONS (WRITE DATA)
+def create_engineering_task(base_url, clerk_id, room_id, description, facilities, place_id=None):
+    url = f"{base_url}/api/engineering/failure-item/store"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    body={
+        "desc":description,
+        "room_id":room_id,
+        "place_id":place_id,
+        "unit_facilities_ids":facilities
+        }
+    rsp = requests.post(url,headers=headers, json=body)
+    return rsp.json()
+
+def make_room_dirty(base_url, clerk_id, room_id):
+    url = f"{base_url}/api/housekeeping/rooms/dirty/{str(room_id)}"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    body={
+        "priority":0
+        }
+    rsp = requests.put(url,headers=headers, json=body)
+    return rsp.text
+
+def report_error(base_url, clerk_id, 
+                 message="something went wrong",
+                 stack_trace="none",
+                 exception="unknown error",
+                 status_code=500,
+                 err_bearing_url="none",
+                 extra_data="none"       
+                 ):
+    url = f"{base_url}/api/system/error-logs/helper-ai"
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(clerk_id)
+    }
+    body={
+        "message": message,
+        "stack_trace": stack_trace,
+        "exception": exception,
+        "status_code": status_code,
+        "url": err_bearing_url,
+        "extra_data": extra_data
+        }
+    rsp = requests.post(url,headers=headers, json=body)
+    return rsp.json()
+
+if __name__=="__main__":
+    import json
+    print(json.dumps(list_restaurant_foods('https://hotel.alahms.com',1,4), indent=2))
+    # print(json.dumps(create_engineering_task('https://hotel.alahms.com',4976, 6, 'there is a problem', [3]), indent=2))
+    # print(json.dumps(list_hotel_rooms('https://hotel.alahms.com',4976), indent=2))
+    # print(json.dumps(list_engineering_units('https://hotel.alahms.com',4976), indent=2))
+    # print(make_room_dirty('https://hotel.alahms.com',4976,1))
+    # print(report_error('http://172.16.151.13:9191',4976))

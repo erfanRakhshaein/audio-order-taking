@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Ordering System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+        }
+        
+        .main-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        .cart-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .voice-section {
+            text-align: center;
+            padding: 20px 0;
+        }
+        
+        .record-button {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            box-shadow: 0 8px 25px rgba(245, 87, 108, 0.4);
+            margin: 0 auto 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .record-button:hover {
+            transform: scale(1.05);
+        }
+        
+        .record-button:active {
+            transform: scale(0.95);
+        }
+        
+        .record-button.recording {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(79, 172, 254, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(79, 172, 254, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(79, 172, 254, 0); }
+        }
+        
+        .record-button .icon {
+            font-size: 40px;
+            line-height: 1;
+            margin-bottom: 5px;
+        }
+        
+        .record-button .status {
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-text {
+            color: #666;
+            margin: 10px 0;
+            font-size: 14px;
+            min-height: 24px;
+        }
+        
+        .transcription-box {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            min-height: 50px;
+            margin: 20px 0;
+            border: 1px solid #e9ecef;
+            color: #333;
+            font-size: 15px;
+        }
+        
+        .transcription-box.placeholder {
+            color: #999;
+            font-style: italic;
+        }
+        
+        .match-result {
+            padding: 15px;
+            border-radius: 12px;
+            margin: 15px 0;
+            display: none;
+        }
+        
+        .match-result.success {
+            display: block;
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .match-result.error {
+            display: block;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .match-result.info {
+            display: block;
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        
+        .match-actions {
+            display: none;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .match-actions.show {
+            display: flex;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .btn-primary {
+            background: #4facfe;
+            color: white;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: #333;
+        }
+        
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .menu-item {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid #e9ecef;
+            text-align: center;
+        }
+        
+        .menu-item .name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .menu-item .price {
+            color: #28a745;
+            font-weight: 500;
+        }
+        
+        .menu-item .unavailable {
+            color: #dc3545;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .cart-item:last-child {
+            border-bottom: none;
+        }
+        
+        .cart-item .item-info {
+            flex: 1;
+        }
+        
+        .cart-item .item-name {
+            font-weight: 500;
+        }
+        
+        .cart-item .item-details {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .cart-item .item-price {
+            font-weight: 600;
+            color: #28a745;
+            margin-left: 10px;
+        }
+        
+        .cart-item .remove-btn {
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 0 5px;
+        }
+        
+        .cart-total {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .cart-empty {
+            text-align: center;
+            color: #999;
+            padding: 20px 0;
+        }
+        
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        
+        .debug-info {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+            font-family: monospace;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .cart-panel {
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-panel">
+            <h1>🎙️ Voice Ordering</h1>
+            <p class="subtitle">Speak your order clearly and confirm</p>
+            
+            <div class="voice-section">
+                <button id="recordBtn" class="record-button">
+                    <span class="icon">🎤</span>
+                    <span class="status">Start</span>
+                </button>
+                
+                <div id="statusText" class="status-text">Click the mic to start ordering</div>
+                
+                <div id="transcriptionBox" class="transcription-box placeholder">
+                    Your speech will appear here...
+                </div>
+                
+                <div id="matchResult" class="match-result"></div>
+                
+                <div id="matchActions" class="match-actions">
+                    <button id="confirmBtn" class="btn btn-success">✅ Confirm Order</button>
+                    <button id="retryBtn" class="btn btn-secondary">🔄 Try Again</button>
+                    <button id="cancelBtn" class="btn btn-danger">❌ Cancel</button>
+                </div>
+                
+                <div id="errorDiv" class="error"></div>
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <h3>📋 Menu</h3>
+                <div class="menu-grid">
+                    {% for item in menu %}
+                    <div class="menu-item">
+                        <div class="name">{{ item.name }}</div>
+                        <div class="price">${{ "%.2f"|format(item.price/100) }}</div>
+                        {% if not item.available %}
+                        <div class="unavailable">❌ Unavailable</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="cart-panel">
+            <h3>🛒 Your Cart</h3>
+            <div id="cartItems">
+                <div class="cart-empty">Cart is empty</div>
+            </div>
+            <div class="cart-total">
+                <span>Total:</span>
+                <span id="cartTotal">$0.00</span>
+            </div>
+            <button id="checkoutBtn" class="btn btn-primary" style="width: 100%; margin-top: 15px;">
+                💳 Checkout
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class VoiceOrdering {
+            constructor() {
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.isRecording = false;
+                this.currentMatch = null;
+                this.currentQuantity = 1;
+                
+                this.recordBtn = document.getElementById('recordBtn');
+                this.statusText = document.getElementById('statusText');
+                this.transcriptionBox = document.getElementById('transcriptionBox');
+                this.matchResult = document.getElementById('matchResult');
+                this.matchActions = document.getElementById('matchActions');
+                this.errorDiv = document.getElementById('errorDiv');
+                this.cartItems = document.getElementById('cartItems');
+                this.cartTotal = document.getElementById('cartTotal');
+                this.confirmBtn = document.getElementById('confirmBtn');
+                this.retryBtn = document.getElementById('retryBtn');
+                this.cancelBtn = document.getElementById('cancelBtn');
+                this.checkoutBtn = document.getElementById('checkoutBtn');
+                
+                this.setupEventListeners();
+                this.loadCart();
+            }
+            
+            setupEventListeners() {
+                this.recordBtn.addEventListener('click', () => this.toggleRecording());
+                this.confirmBtn.addEventListener('click', () => this.confirmOrder());
+                this.retryBtn.addEventListener('click', () => this.resetMatch());
+                this.cancelBtn.addEventListener('click', () => this.resetMatch());
+                this.checkoutBtn.addEventListener('click', () => this.checkout());
+                
+                // Check browser support
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    this.showError('Your browser does not support audio recording.');
+                    this.recordBtn.disabled = true;
+                }
+            }
+            
+            async toggleRecording() {
+                if (this.isRecording) {
+                    this.stopRecording();
+                } else {
+                    await this.startRecording();
+                }
+            }
+            
+            async startRecording() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: { channelCount: 1, sampleRate: 16000 }
+                    });
+                    
+                    this.mediaRecorder = new MediaRecorder(stream, {
+                        mimeType: 'audio/webm'
+                    });
+                    
+                    this.audioChunks = [];
+                    
+                    this.mediaRecorder.addEventListener('dataavailable', (event) => {
+                        this.audioChunks.push(event.data);
+                    });
+                    
+                    this.mediaRecorder.addEventListener('stop', () => {
+                        this.handleRecordingStop();
+                    });
+                    
+                    this.mediaRecorder.start();
+                    this.isRecording = true;
+                    
+                    this.recordBtn.classList.add('recording');
+                    this.recordBtn.querySelector('.icon').textContent = '⏹️';
+                    this.recordBtn.querySelector('.status').textContent = 'Stop';
+                    this.statusText.textContent = '🔴 Recording... Speak your order';
+                    this.statusText.style.color = '#dc3545';
+                    this.hideError();
+                    
+                } catch (error) {
+                    console.error('Error accessing microphone:', error);
+                    this.showError('Unable to access microphone. Please check permissions.');
+                }
+            }
+            
+            stopRecording() {
+                if (this.mediaRecorder && this.isRecording) {
+                    this.mediaRecorder.stop();
+                    this.isRecording = false;
+                    this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                    
+                    this.recordBtn.classList.remove('recording');
+                    this.recordBtn.querySelector('.icon').textContent = '🎤';
+                    this.recordBtn.querySelector('.status').textContent = 'Start';
+                    this.statusText.textContent = '⏳ Processing...';
+                    this.statusText.style.color = '#666';
+                }
+            }
+            
+            async handleRecordingStop() {
+                try {
+                    const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                    const wavBlob = await this.convertToWav(audioBlob);
+                    
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        const base64Audio = event.target.result;
+                        
+                        try {
+                            const response = await fetch('/upload_audio', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ audio_data: base64Audio })
+                            });
+                            
+                            const data = await response.json();
+                            
+                            if (data.success) {
+                                this.displayTranscription(data.transcription, data);
+                            } else {
+                                this.showError(data.error || 'Error processing audio');
+                            }
+                        } catch (error) {
+                            console.error('Error uploading audio:', error);
+                            this.showError('Error connecting to server');
+                        }
+                    };
+                    reader.readAsDataURL(wavBlob);
+                    
+                } catch (error) {
+                    console.error('Error processing audio:', error);
+                    this.showError('Error processing audio file');
+                }
+            }
+            
+            async convertToWav(webmBlob) {
+                try {
+                    const arrayBuffer = await webmBlob.arrayBuffer();
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                    return this.encodeWav(audioBuffer);
+                } catch (error) {
+                    console.error('Error converting to WAV:', error);
+                    return webmBlob;
+                }
+            }
+            
+            encodeWav(audioBuffer) {
+                const numChannels = audioBuffer.numberOfChannels;
+                const sampleRate = audioBuffer.sampleRate;
+                const bitDepth = 16;
+                
+                const samples = audioBuffer.getChannelData(0);
+                const dataLength = samples.length * (bitDepth / 8);
+                const buffer = new ArrayBuffer(44 + dataLength);
+                const view = new DataView(buffer);
+                
+                this.writeString(view, 0, 'RIFF');
+                view.setUint32(4, 36 + dataLength, true);
+                this.writeString(view, 8, 'WAVE');
+                this.writeString(view, 12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true);
+                view.setUint16(22, numChannels, true);
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+                view.setUint16(32, numChannels * (bitDepth / 8), true);
+                view.setUint16(34, bitDepth, true);
+                this.writeString(view, 36, 'data');
+                view.setUint32(40, dataLength, true);
+                
+                let offset = 44;
+                for (let i = 0; i < samples.length; i++) {
+                    const sample = Math.max(-1, Math.min(1, samples[i]));
+                    const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                    view.setInt16(offset, intSample, true);
+                    offset += 2;
+                }
+                
+                return new Blob([buffer], { type: 'audio/wav' });
+            }
+            
+            writeString(view, offset, string) {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            }
+            
+            displayTranscription(text, data) {
+                this.transcriptionBox.textContent = text;
+                this.transcriptionBox.classList.remove('placeholder');
+                
+                if (data.has_match && data.matched_item) {
+                    this.currentMatch = data.matched_item;
+                    this.currentQuantity = data.quantity || 1;
+                    
+                    this.matchResult.className = 'match-result success';
+                    this.matchResult.innerHTML = `
+                        <strong>✅ Found match!</strong><br>
+                        Item: <strong>${data.matched_item.name}</strong><br>
+                        Price: $${(data.matched_item.price/100).toFixed(2)}<br>
+                        Quantity: ${this.currentQuantity}<br>
+                        Confidence: ${data.confidence}%
+                    `;
+                    this.matchResult.style.display = 'block';
+                    this.matchActions.className = 'match-actions show';
+                    
+                    this.statusText.textContent = '✅ Order detected! Confirm or retry.';
+                    this.statusText.style.color = '#28a745';
+                } else if (data.has_match === false) {
+                    this.matchResult.className = 'match-result error';
+                    this.matchResult.innerHTML = `
+                        <strong>❌ No match found</strong><br>
+                        Please try again with a clearer order.
+                        ${data.confidence > 0 ? `<br>Best match confidence: ${data.confidence}%` : ''}
+                    `;
+                    this.matchResult.style.display = 'block';
+                    this.matchActions.className = 'match-actions show';
+                    this.matchActions.querySelectorAll('button').forEach(btn => {
+                        if (btn.id !== 'retryBtn') btn.style.display = 'none';
+                    });
+                    
+                    this.statusText.textContent = '❌ No menu item matched. Try again.';
+                    this.statusText.style.color = '#dc3545';
+                }
+            }
+            
+            async confirmOrder() {
+                if (!this.currentMatch) return;
+                
+                try {
+                    const response = await fetch('/add_to_cart', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            item_id: this.currentMatch.id,
+                            quantity: this.currentQuantity
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.showSuccess(`Added ${this.currentQuantity} ${this.currentMatch.name} to cart!`);
+                        this.loadCart();
+                        this.resetMatch();
+                    } else {
+                        this.showError(data.error || 'Error adding to cart');
+                    }
+                } catch (error) {
+                    console.error('Error adding to cart:', error);
+                    this.showError('Error adding to cart');
+                }
+            }
+            
+            resetMatch() {
+                this.currentMatch = null;
+                this.currentQuantity = 1;
+                this.matchResult.style.display = 'none';
+                this.matchResult.className = 'match-result';
+                this.matchActions.className = 'match-actions';
+                this.matchActions.querySelectorAll('button').forEach(btn => {
+                    btn.style.display = '';
+                });
+                this.transcriptionBox.textContent = 'Your speech will appear here...';
+                this.transcriptionBox.classList.add('placeholder');
+                this.statusText.textContent = 'Click the mic to start ordering';
+                this.statusText.style.color = '#666';
+                this.hideError();
+            }
+            
+            async loadCart() {
+                try {
+                    const response = await fetch('/get_cart');
+                    const data = await response.json();
+                    this.renderCart(data.cart, data.total);
+                } catch (error) {
+                    console.error('Error loading cart:', error);
+                }
+            }
+            
+            renderCart(cart, total) {
+                if (!cart || cart.length === 0) {
+                    this.cartItems.innerHTML = '<div class="cart-empty">Cart is empty</div>';
+                    this.cartTotal.textContent = '$0.00';
+                    return;
+                }
+                
+                let html = '';
+                cart.forEach(item => {
+                    html += `
+                        <div class="cart-item">
+                            <div class="item-info">
+                                <div class="item-name">${item.name}</div>
+                                <div class="item-details">${item.quantity} × $${(item.price/100).toFixed(2)}</div>
+                            </div>
+                            <div class="item-price">$${(item.price * item.quantity / 100).toFixed(2)}</div>
+                            <button class="remove-btn" onclick="voiceOrder.removeItem(${item.id})">✕</button>
+                        </div>
+                    `;
+                });
+                
+                this.cartItems.innerHTML = html;
+                this.cartTotal.textContent = `$${(total/100).toFixed(2)}`;
+            }
+            
+            async removeItem(itemId) {
+                try {
+                    const response = await fetch('/remove_from_cart', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ item_id: itemId })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.success) {
+                        this.loadCart();
+                    }
+                } catch (error) {
+                    console.error('Error removing item:', error);
+                }
+            }
+            
+            async checkout() {
+                if (!confirm('Ready to place your order?')) return;
+                
+                try {
+                    const response = await fetch('/checkout', {
+                        method: 'POST'
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        alert(`✅ Order placed successfully!\nTotal: $${(data.total/100).toFixed(2)}`);
+                        this.loadCart();
+                    } else {
+                        this.showError(data.error || 'Error during checkout');
+                    }
+                } catch (error) {
+                    console.error('Error during checkout:', error);
+                    this.showError('Error during checkout');
+                }
+            }
+            
+            showError(message) {
+                this.errorDiv.textContent = message;
+                this.errorDiv.style.display = 'block';
+                setTimeout(() => {
+                    this.errorDiv.style.display = 'none';
+                }, 5000);
+            }
+            
+            hideError() {
+                this.errorDiv.style.display = 'none';
+            }
+            
+            showSuccess(message) {
+                this.statusText.textContent = message;
+                this.statusText.style.color = '#28a745';
+                setTimeout(() => {
+                    this.statusText.textContent = 'Click the mic to start ordering';
+                    this.statusText.style.color = '#666';
+                }, 3000);
+            }
+        }
+        
+        // Initialize
+        let voiceOrder;
+        document.addEventListener('DOMContentLoaded', () => {
+            voiceOrder = new VoiceOrdering();
+        });
+    </script>
+</body>
+</html>
