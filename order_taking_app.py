@@ -8,6 +8,7 @@ import wave
 from thefuzz import fuzz, process
 from collections import defaultdict
 from w2n import get_numbers
+from time import time
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-here'
@@ -204,7 +205,7 @@ def match_food_items(transcription):
         return good_matches, True, top_score
     
     # Single match
-    print(f"  🎯 Single match: {good_matches[0][0]['name']} ({good_matches[0][1]:.1f}%)")
+    print(f"  🎯 Single match: {good_matches[0][0]['name']} ({good_matches[0][1]:.1f}%)")#LOG
     return good_matches, False, good_matches[0][1]
 
 @app.route('/')
@@ -223,7 +224,7 @@ def upload_audio():
         audio_bytes = base64.b64decode(audio_data.split(',')[1])
         transcription = transcribe_audio_memory(audio_bytes)
         
-        print(f"\n📝 Transcription: '{transcription}'")
+        print(f"\n📝 Transcription: '{transcription}'")#LOG
         
         # Match to menu items with disambiguation
         matches, ambiguous, confidence = match_food_items(transcription)
@@ -257,6 +258,7 @@ def transcribe_audio_memory(audio_bytes):
         return "Model not available"
     
     try:
+        bt=time()
         wav_io = io.BytesIO(audio_bytes)
         wf = wave.open(wav_io, 'rb')
         
@@ -288,7 +290,7 @@ def transcribe_audio_memory(audio_bytes):
         final_text = final_result.get('text', '').strip()
         if final_text:
             transcription_parts.append(final_text)
-        
+        print(f"trn took {time()-bt}")#LOG
         return " ".join(transcription_parts).strip() or "No speech detected"
         
     except Exception as e:

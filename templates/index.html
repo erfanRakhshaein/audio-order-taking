@@ -382,35 +382,35 @@
 <body>
     <div class="container">
         <div class="main-panel">
-            <h1>🎙️ Voice Ordering</h1>
-            <p class="subtitle">Speak your order clearly and confirm</p>
+            <h1>🎙️ سفارش صوتی رستوران</h1>
+            <!-- <p class="subtitle">Speak your order clearly and confirm</p> -->
             
             <div class="voice-section">
                 <button id="recordBtn" class="record-button">
                     <span class="icon">🎤</span>
-                    <span class="status">Start</span>
+                    <span class="status">شروغ</span>
                 </button>
                 
-                <div id="statusText" class="status-text">Click the mic to start ordering</div>
+                <div id="statusText" class="status-text">جهت سفارش روی میکروفون کلیک کنید...</div>
                 
                 <div id="transcriptionBox" class="transcription-box placeholder">
-                    Your speech will appear here...
+                    جستجوی شما اینجا ظاهر خواهد شد
                 </div>
                 
                 <div id="matchResult" class="match-result"></div>
                 <div id="disambiguationContainer"></div>
                 
                 <div id="matchActions" class="match-actions">
-                    <button id="confirmBtn" class="btn btn-success">✅ Confirm Order</button>
-                    <button id="retryBtn" class="btn btn-secondary">🔄 Try Again</button>
-                    <button id="cancelBtn" class="btn btn-danger">❌ Cancel</button>
+                    <button id="confirmBtn" class="btn btn-success">✅ تایید</button>
+                    <button id="retryBtn" class="btn btn-secondary">🔄 تلاش دوباره</button>
+                    <button id="cancelBtn" class="btn btn-danger">❌ لغو</button>
                 </div>
                 
                 <div id="errorDiv" class="error"></div>
             </div>
             
             <div style="margin-top: 30px;">
-                <h3>📋 Menu</h3>
+                <h3>📋 منو</h3>
                 <div class="menu-grid">
                     {% for item in menu %}
                     <div class="menu-item">
@@ -426,16 +426,16 @@
         </div>
         
         <div class="cart-panel">
-            <h3>🛒 Your Cart</h3>
+            <h3>🛒 سبد خرید</h3>
             <div id="cartItems">
-                <div class="cart-empty">Cart is empty</div>
+                <div class="cart-empty">سبد شما خالی است</div>
             </div>
             <div class="cart-total">
-                <span>Total:</span>
-                <span id="cartTotal">$0.00</span>
+                <span>مجموع:</span>
+                <span id="cartTotal">﷼۰</span>
             </div>
             <button id="checkoutBtn" class="btn btn-primary" style="width: 100%; margin-top: 15px;">
-                💳 Checkout
+                💳 پرداخت و خروج
             </button>
         </div>
     </div>
@@ -515,8 +515,8 @@
                     
                     this.recordBtn.classList.add('recording');
                     this.recordBtn.querySelector('.icon').textContent = '⏹️';
-                    this.recordBtn.querySelector('.status').textContent = 'Stop';
-                    this.statusText.textContent = '🔴 Recording... Speak your order';
+                    this.recordBtn.querySelector('.status').textContent = 'توقف';
+                    this.statusText.textContent = '🔴 لطفا سفارش خود را بگویید...';
                     this.statusText.style.color = '#dc3545';
                     this.hideError();
                     
@@ -534,8 +534,8 @@
                     
                     this.recordBtn.classList.remove('recording');
                     this.recordBtn.querySelector('.icon').textContent = '🎤';
-                    this.recordBtn.querySelector('.status').textContent = 'Start';
-                    this.statusText.textContent = '⏳ Processing...';
+                    this.recordBtn.querySelector('.status').textContent = 'شروع';
+                    this.statusText.textContent = '⏳ در حال پردازش...';
                     this.statusText.style.color = '#666';
                 }
             }
@@ -648,7 +648,7 @@
                         
                         this.matchResult.className = 'match-result success';
                         this.matchResult.innerHTML = `
-                            <strong>✅ Found match!</strong><br>
+                            <strong>✅ پیدا شد!!</strong><br>
                             Item: <strong>${match.item.name}</strong><br>
                             Price: $${(match.item.price/100).toFixed(2)}<br>
                             Quantity: ${this.currentQuantity}<br>
@@ -658,14 +658,14 @@
                         this.disambiguationContainer.innerHTML = '';
                         this.matchActions.className = 'match-actions show';
                         
-                        this.statusText.textContent = '✅ Order detected! Confirm or retry.';
+                        this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
                         this.statusText.style.color = '#28a745';
                     }
                 } else {
                     // No match found
                     this.matchResult.className = 'match-result error';
                     this.matchResult.innerHTML = `
-                        <strong>❌ No match found</strong><br>
+                        <strong>❌ پیدا نشد</strong><br>
                         Please try again with a clearer order.
                         ${data.confidence > 0 ? `<br>Best match confidence: ${Math.round(data.confidence)}%` : ''}
                     `;
@@ -676,7 +676,7 @@
                         if (btn.id !== 'retryBtn') btn.style.display = 'none';
                     });
                     
-                    this.statusText.textContent = '❌ No menu item matched. Try again.';
+                    this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتخان نمایید';
                     this.statusText.style.color = '#dc3545';
                 }
             }
@@ -684,7 +684,7 @@
             showDisambiguation(matches) {
                 this.matchResult.className = 'match-result warning';
                 this.matchResult.innerHTML = `
-                    <strong>🤔 Multiple items found!</strong><br>
+                    <strong>🤔 بیش از یک مورد پیدا شد!</strong><br>
                     Please select which one you want:
                 `;
                 this.matchResult.style.display = 'block';
@@ -700,7 +700,7 @@
                             <div class="option-name">${item.name}</div>
                             <div class="option-price">$${(item.price/100).toFixed(2)}</div>
                             <div class="option-confidence">Match: ${Math.round(match.score)}%</div>
-                            ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ Unavailable</div>' : ''}
+                            ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ عدم موجودی</div>' : ''}
                         </div>
                     `;
                 });
@@ -711,7 +711,7 @@
                 // Hide confirm button until selection is made
                 this.confirmBtn.style.display = 'none';
                 
-                this.statusText.textContent = '🤔 Please select an item from the options above';
+                this.statusText.textContent = '🤔 لطفا یکی از موارد را انتخاب نمایید';
                 this.statusText.style.color = '#856404';
             }
             
@@ -722,7 +722,7 @@
                 
                 // Check availability
                 if (match.item.available === false) {
-                    this.showError('This item is currently unavailable');
+                    this.showError('این مورد فعلا ناموجود میباشد');
                     return;
                 }
                 
@@ -731,7 +731,7 @@
                 // Update match result
                 this.matchResult.className = 'match-result success';
                 this.matchResult.innerHTML = `
-                    <strong>✅ Selected: ${match.item.name}</strong><br>
+                    <strong>✅ انتخاب شد: ${match.item.name}</strong><br>
                     Price: $${(match.item.price/100).toFixed(2)}<br>
                     Quantity: ${this.currentQuantity}
                 `;
@@ -740,13 +740,13 @@
                 this.confirmBtn.style.display = '';
                 this.disambiguationContainer.innerHTML = '';
                 
-                this.statusText.textContent = '✅ Item selected! Confirm to add to cart.';
+                this.statusText.textContent = '✅ برای اضافه کردن به سبد تایید کنید.';
                 this.statusText.style.color = '#28a745';
             }
             
             async confirmOrder() {
                 if (!this.selectedItemId) {
-                    this.showError('Please select an item first');
+                    this.showError('ابتدا یک مورد را انتخاب نمایید');
                     return;
                 }
                 
@@ -789,9 +789,9 @@
                 this.matchActions.querySelectorAll('button').forEach(btn => {
                     btn.style.display = '';
                 });
-                this.transcriptionBox.textContent = 'Your speech will appear here...';
+                this.transcriptionBox.textContent = 'جستجوی شما اینجا ظاهر خواهد شد';
                 this.transcriptionBox.classList.add('placeholder');
-                this.statusText.textContent = 'Click the mic to start ordering';
+                this.statusText.textContent = 'برای شروع روی میکروفون کلیک کنید';
                 this.statusText.style.color = '#666';
                 this.hideError();
             }
@@ -802,7 +802,7 @@
                     const data = await response.json();
                     this.renderCart(data.cart, data.total);
                 } catch (error) {
-                    console.error('Error loading cart:', error);
+                    console.error('خطا در بارگزاری سبد:', error);
                 }
             }
             
@@ -844,12 +844,12 @@
                         this.loadCart();
                     }
                 } catch (error) {
-                    console.error('Error removing item:', error);
+                    console.error('خطا در حذف مورد:', error);
                 }
             }
             
             async checkout() {
-                if (!confirm('Ready to place your order?')) return;
+                if (!confirm('ثبت شود؟?')) return;
                 
                 try {
                     const response = await fetch('/checkout', {
@@ -859,14 +859,14 @@
                     const data = await response.json();
                     
                     if (data.success) {
-                        alert(`✅ Order placed successfully!\nTotal: $${(data.total/100).toFixed(2)}`);
+                        alert(`✅ سفارش با موفقیت ثبت شد!\nTotal: $${(data.total/100).toFixed(2)}`);
                         this.loadCart();
                     } else {
-                        this.showError(data.error || 'Error during checkout');
+                        this.showError(data.error || 'خطا در ثبت نهایی');
                     }
                 } catch (error) {
-                    console.error('Error during checkout:', error);
-                    this.showError('Error during checkout');
+                    console.error('خطا در ثبت نهایی:', error);
+                    this.showError('خطا در ثبت نهایی');
                 }
             }
             
@@ -886,7 +886,7 @@
                 this.statusText.textContent = message;
                 this.statusText.style.color = '#28a745';
                 setTimeout(() => {
-                    this.statusText.textContent = 'Click the mic to start ordering';
+                    this.statusText.textContent = 'برای شروع روی میکروفون کلیک کنید';
                     this.statusText.style.color = '#666';
                 }, 3000);
             }

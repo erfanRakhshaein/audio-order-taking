@@ -1,6 +1,9 @@
-1- understand quantities ✅
-2- create a list to choose from when the order is too vague ✅
-3. handle ssh certification and test on mobile
-
-
-4- funny bug: saying just kebab will get you ceasor salad
+1. understand quantities ✅
+2. create a list to choose from when the order is too vague ✅
+3. handle ssh certification and test on mobile ✅
+4. seperate order taking and shopping card
+5. start working with actual restaurant data
+6. have the page fixed on one restaurant for one waiter
+7. send orders to restaurant
+    BUGS
+1. funny bug: saying just kebab will get you ceasor salad
