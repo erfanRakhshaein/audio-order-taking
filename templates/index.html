@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voice Ordering System</title>
+    <title>سفارش صوتی رستوران</title>
     <style>
-        /* Previous styles remain the same */
         * {
             margin: 0;
             padding: 0;
@@ -20,11 +19,8 @@
         }
         
         .container {
-            max-width: 1200px;
+            max-width: 800px;
             margin: 0 auto;
-            display: grid;
-            grid-template-columns: 1fr 400px;
-            gap: 20px;
         }
         
         .main-panel {
@@ -34,26 +30,45 @@
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
         }
         
-        .cart-panel {
-            background: white;
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            height: fit-content;
-            position: sticky;
-            top: 20px;
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
         }
         
         h1 {
             color: #333;
-            margin-bottom: 10px;
             font-size: 28px;
         }
         
-        .subtitle {
-            color: #666;
-            margin-bottom: 30px;
-            font-size: 14px;
+        .cart-button {
+            background: #4facfe;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .cart-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.4);
+        }
+        
+        .cart-badge {
+            background: #ff6b6b;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 8px;
+            font-size: 12px;
+            margin-left: 5px;
         }
         
         .voice-section {
@@ -194,11 +209,6 @@
             box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
         
-        .btn-primary {
-            background: #4facfe;
-            color: white;
-        }
-        
         .btn-success {
             background: #28a745;
             color: white;
@@ -211,22 +221,6 @@
         
         .btn-secondary {
             background: #6c757d;
-            color: white;
-        }
-        
-        .btn-warning {
-            background: #ffc107;
-            color: #333;
-        }
-        
-        .btn-outline {
-            background: transparent;
-            border: 2px solid #4facfe;
-            color: #4facfe;
-        }
-        
-        .btn-outline:hover {
-            background: #4facfe;
             color: white;
         }
         
@@ -302,63 +296,6 @@
             font-weight: 600;
         }
         
-        .cart-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 0;
-            border-bottom: 1px solid #e9ecef;
-        }
-        
-        .cart-item:last-child {
-            border-bottom: none;
-        }
-        
-        .cart-item .item-info {
-            flex: 1;
-        }
-        
-        .cart-item .item-name {
-            font-weight: 500;
-        }
-        
-        .cart-item .item-details {
-            font-size: 12px;
-            color: #666;
-        }
-        
-        .cart-item .item-price {
-            font-weight: 600;
-            color: #28a745;
-            margin-left: 10px;
-        }
-        
-        .cart-item .remove-btn {
-            background: none;
-            border: none;
-            color: #dc3545;
-            cursor: pointer;
-            font-size: 18px;
-            padding: 0 5px;
-        }
-        
-        .cart-total {
-            margin-top: 20px;
-            padding-top: 20px;
-            border-top: 2px solid #e9ecef;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 18px;
-            font-weight: 600;
-        }
-        
-        .cart-empty {
-            text-align: center;
-            color: #999;
-            padding: 20px 0;
-        }
-        
         .error {
             color: #dc3545;
             background: #f8d7da;
@@ -368,27 +305,34 @@
             display: none;
         }
         
-        @media (max-width: 768px) {
-            .container {
-                grid-template-columns: 1fr;
-            }
-            
-            .cart-panel {
-                position: static;
-            }
+        .debug-info {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+            text-align: left;
+            font-family: monospace;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
         }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="main-panel">
-            <h1>🎙️ سفارش صوتی رستوران</h1>
-            <!-- <p class="subtitle">Speak your order clearly and confirm</p> -->
+            <div class="header">
+                <h1>🎙️ سفارش صوتی</h1>
+                <button class="cart-button" onclick="window.location.href='/cart'">
+                    🛒 سبد خرید
+                    <span id="cartBadge" class="cart-badge">0</span>
+                </button>
+            </div>
             
             <div class="voice-section">
                 <button id="recordBtn" class="record-button">
                     <span class="icon">🎤</span>
-                    <span class="status">شروغ</span>
+                    <span class="status">شروع</span>
                 </button>
                 
                 <div id="statusText" class="status-text">جهت سفارش روی میکروفون کلیک کنید...</div>
@@ -415,28 +359,14 @@
                     {% for item in menu %}
                     <div class="menu-item">
                         <div class="name">{{ item.name }}</div>
-                        <div class="price">${{ "%.2f"|format(item.price/100) }}</div>
+                        <div class="price">{{ item.price|format_price }}﷼</div>
                         {% if not item.available %}
-                        <div class="unavailable">❌ Unavailable</div>
+                        <div class="unavailable">❌ ناموجود</div>
                         {% endif %}
                     </div>
                     {% endfor %}
                 </div>
             </div>
-        </div>
-        
-        <div class="cart-panel">
-            <h3>🛒 سبد خرید</h3>
-            <div id="cartItems">
-                <div class="cart-empty">سبد شما خالی است</div>
-            </div>
-            <div class="cart-total">
-                <span>مجموع:</span>
-                <span id="cartTotal">﷼۰</span>
-            </div>
-            <button id="checkoutBtn" class="btn btn-primary" style="width: 100%; margin-top: 15px;">
-                💳 پرداخت و خروج
-            </button>
         </div>
     </div>
 
@@ -458,15 +388,13 @@
                 this.matchActions = document.getElementById('matchActions');
                 this.disambiguationContainer = document.getElementById('disambiguationContainer');
                 this.errorDiv = document.getElementById('errorDiv');
-                this.cartItems = document.getElementById('cartItems');
-                this.cartTotal = document.getElementById('cartTotal');
                 this.confirmBtn = document.getElementById('confirmBtn');
                 this.retryBtn = document.getElementById('retryBtn');
                 this.cancelBtn = document.getElementById('cancelBtn');
-                this.checkoutBtn = document.getElementById('checkoutBtn');
+                this.cartBadge = document.getElementById('cartBadge');
                 
                 this.setupEventListeners();
-                this.loadCart();
+                this.loadCartCount();
             }
             
             setupEventListeners() {
@@ -474,7 +402,6 @@
                 this.confirmBtn.addEventListener('click', () => this.confirmOrder());
                 this.retryBtn.addEventListener('click', () => this.resetMatch());
                 this.cancelBtn.addEventListener('click', () => this.resetMatch());
-                this.checkoutBtn.addEventListener('click', () => this.checkout());
                 
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     this.showError('Your browser does not support audio recording.');
@@ -639,20 +566,18 @@
                     this.isAmbiguous = data.ambiguous;
                     
                     if (data.ambiguous) {
-                        // Show disambiguation UI
                         this.showDisambiguation(data.matches);
                     } else {
-                        // Single match - show confirmation
                         const match = data.matches[0];
                         this.selectedItemId = match.item.id;
                         
                         this.matchResult.className = 'match-result success';
                         this.matchResult.innerHTML = `
-                            <strong>✅ پیدا شد!!</strong><br>
-                            Item: <strong>${match.item.name}</strong><br>
-                            Price: $${(match.item.price/100).toFixed(2)}<br>
-                            Quantity: ${this.currentQuantity}<br>
-                            Confidence: ${Math.round(match.score)}%
+                            <strong>✅ پیدا شد!</strong><br>
+                            مورد: <strong>${match.item.name}</strong><br>
+                            قیمت: ﷼${match.item.price.toLocaleString()}<br>
+                            تعداد: ${this.currentQuantity}<br>
+                            اطمینان: ${Math.round(match.score)}%
                         `;
                         this.matchResult.style.display = 'block';
                         this.disambiguationContainer.innerHTML = '';
@@ -662,12 +587,11 @@
                         this.statusText.style.color = '#28a745';
                     }
                 } else {
-                    // No match found
                     this.matchResult.className = 'match-result error';
                     this.matchResult.innerHTML = `
                         <strong>❌ پیدا نشد</strong><br>
-                        Please try again with a clearer order.
-                        ${data.confidence > 0 ? `<br>Best match confidence: ${Math.round(data.confidence)}%` : ''}
+                        لطفا با وضوح بیشتری صحبت کنید.
+                        ${data.confidence > 0 ? `<br>بهترین تطابق: ${Math.round(data.confidence)}%` : ''}
                     `;
                     this.matchResult.style.display = 'block';
                     this.disambiguationContainer.innerHTML = '';
@@ -676,7 +600,7 @@
                         if (btn.id !== 'retryBtn') btn.style.display = 'none';
                     });
                     
-                    this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتخان نمایید';
+                    this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتحان نمایید';
                     this.statusText.style.color = '#dc3545';
                 }
             }
@@ -685,11 +609,10 @@
                 this.matchResult.className = 'match-result warning';
                 this.matchResult.innerHTML = `
                     <strong>🤔 بیش از یک مورد پیدا شد!</strong><br>
-                    Please select which one you want:
+                    لطفا یکی را انتخاب کنید:
                 `;
                 this.matchResult.style.display = 'block';
                 
-                // Create disambiguation options
                 let html = '<div class="disambiguation-options">';
                 matches.forEach((match) => {
                     const item = match.item;
@@ -698,8 +621,8 @@
                         <div class="disambiguation-option" onclick="voiceOrder.selectDisambiguation(${item.id})" 
                              style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
                             <div class="option-name">${item.name}</div>
-                            <div class="option-price">$${(item.price/100).toFixed(2)}</div>
-                            <div class="option-confidence">Match: ${Math.round(match.score)}%</div>
+                            <div class="option-price">﷼${item.price.toLocaleString()}</div>
+                            <div class="option-confidence">تطابق: ${Math.round(match.score)}%</div>
                             ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ عدم موجودی</div>' : ''}
                         </div>
                     `;
@@ -708,7 +631,6 @@
                 
                 this.disambiguationContainer.innerHTML = html;
                 this.matchActions.className = 'match-actions show';
-                // Hide confirm button until selection is made
                 this.confirmBtn.style.display = 'none';
                 
                 this.statusText.textContent = '🤔 لطفا یکی از موارد را انتخاب نمایید';
@@ -716,11 +638,9 @@
             }
             
             selectDisambiguation(itemId) {
-                // Find the selected item
                 const match = this.currentMatches.find(m => m.item.id === itemId);
                 if (!match) return;
                 
-                // Check availability
                 if (match.item.available === false) {
                     this.showError('این مورد فعلا ناموجود میباشد');
                     return;
@@ -728,15 +648,13 @@
                 
                 this.selectedItemId = itemId;
                 
-                // Update match result
                 this.matchResult.className = 'match-result success';
                 this.matchResult.innerHTML = `
                     <strong>✅ انتخاب شد: ${match.item.name}</strong><br>
-                    Price: $${(match.item.price/100).toFixed(2)}<br>
-                    Quantity: ${this.currentQuantity}
+                    قیمت: ﷼${match.item.price.toLocaleString()}<br>
+                    تعداد: ${this.currentQuantity}
                 `;
                 
-                // Show confirm button
                 this.confirmBtn.style.display = '';
                 this.disambiguationContainer.innerHTML = '';
                 
@@ -764,15 +682,15 @@
                     
                     if (data.success) {
                         const item = this.currentMatches.find(m => m.item.id === this.selectedItemId);
-                        this.showSuccess(`Added ${this.currentQuantity} ${item.item.name} to cart!`);
-                        this.loadCart();
+                        this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
+                        this.loadCartCount();
                         this.resetMatch();
                     } else {
-                        this.showError(data.error || 'Error adding to cart');
+                        this.showError(data.error || 'خطا در افزودن به سبد');
                     }
                 } catch (error) {
                     console.error('Error adding to cart:', error);
-                    this.showError('Error adding to cart');
+                    this.showError('خطا در افزودن به سبد');
                 }
             }
             
@@ -796,77 +714,15 @@
                 this.hideError();
             }
             
-            async loadCart() {
+            async loadCartCount() {
                 try {
                     const response = await fetch('/get_cart');
                     const data = await response.json();
-                    this.renderCart(data.cart, data.total);
+                    const count = data.cart.reduce((sum, item) => sum + item.quantity, 0);
+                    this.cartBadge.textContent = count;
+                    this.cartBadge.style.display = count > 0 ? 'inline' : 'none';
                 } catch (error) {
-                    console.error('خطا در بارگزاری سبد:', error);
-                }
-            }
-            
-            renderCart(cart, total) {
-                if (!cart || cart.length === 0) {
-                    this.cartItems.innerHTML = '<div class="cart-empty">Cart is empty</div>';
-                    this.cartTotal.textContent = '$0.00';
-                    return;
-                }
-                
-                let html = '';
-                cart.forEach(item => {
-                    html += `
-                        <div class="cart-item">
-                            <div class="item-info">
-                                <div class="item-name">${item.name}</div>
-                                <div class="item-details">${item.quantity} × $${(item.price/100).toFixed(2)}</div>
-                            </div>
-                            <div class="item-price">$${(item.price * item.quantity / 100).toFixed(2)}</div>
-                            <button class="remove-btn" onclick="voiceOrder.removeItem(${item.id})">✕</button>
-                        </div>
-                    `;
-                });
-                
-                this.cartItems.innerHTML = html;
-                this.cartTotal.textContent = `$${(total/100).toFixed(2)}`;
-            }
-            
-            async removeItem(itemId) {
-                try {
-                    const response = await fetch('/remove_from_cart', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ item_id: itemId })
-                    });
-                    
-                    const data = await response.json();
-                    if (data.success) {
-                        this.loadCart();
-                    }
-                } catch (error) {
-                    console.error('خطا در حذف مورد:', error);
-                }
-            }
-            
-            async checkout() {
-                if (!confirm('ثبت شود؟?')) return;
-                
-                try {
-                    const response = await fetch('/checkout', {
-                        method: 'POST'
-                    });
-                    
-                    const data = await response.json();
-                    
-                    if (data.success) {
-                        alert(`✅ سفارش با موفقیت ثبت شد!\nTotal: $${(data.total/100).toFixed(2)}`);
-                        this.loadCart();
-                    } else {
-                        this.showError(data.error || 'خطا در ثبت نهایی');
-                    }
-                } catch (error) {
-                    console.error('خطا در ثبت نهایی:', error);
-                    this.showError('خطا در ثبت نهایی');
+                    console.error('Error loading cart count:', error);
                 }
             }
             

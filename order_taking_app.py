@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 import os
 import base64
 import json
@@ -9,6 +9,7 @@ from thefuzz import fuzz, process
 from collections import defaultdict
 from w2n import get_numbers
 from time import time
+from requester import list_v1_restaurant_foods
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-here'
@@ -23,59 +24,11 @@ else:
     model = Model(model_path)
     print("Vosk model loaded successfully")
 
-MENU = {
-    "foods": [
-        {
-            "id": 24,
-            "price": 1000,
-            "name": "ماست خیار",
-            "unit": "Plate",
-            "available": True
-        },
-        {
-            "id": 25,
-            "price": 1500,
-            "name": "ماست موسیر",
-            "unit": "Plate",
-            "available": True
-        },
-        {
-            "id": 26,
-            "price": 2000,
-            "name": "ماست بادمجان",
-            "unit": "Plate",
-            "available": False
-        },
-        {
-            "id": 27,
-            "price": 1500,
-            "name": "سالاد شیرازی",
-            "unit": "Plate",
-            "available": True
-        },
-        {
-            "id": 28,
-            "price": 9000,
-            "name": "سالاد سزار با جوجه",
-            "unit": "Plate",
-            "available": True
-        },
-        {
-            "id": 29,
-            "price": 240000,
-            "name": "قورمه سبزی",
-            "unit": "Plate",
-            "available": True
-        },
-        {
-            "id": 30,
-            "price": 300000,
-            "name": "کباب کوبیده",
-            "unit": "Plate",
-            "available": True
-        },
-    ]
-}
+MENU = {}
+bu = "http://217.219.71.138:40271" #aban
+res_rsp = list_v1_restaurant_foods(bu,2)
+if res_rsp['success']:
+    MENU['foods'] = res_rsp['result']
 
 QUANTITY_KEYWORDS = {
     'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
@@ -85,11 +38,21 @@ QUANTITY_KEYWORDS = {
     'a': 1, 'an': 1
 }
 
+def format_price(value):
+    try:
+        clean_value = str(value).replace(',', '').strip()
+        return "{:,.0f}".format(float(clean_value))
+    except (ValueError, TypeError):
+        return value
+app.jinja_env.filters['format_price'] = format_price
+
 def match_food_items(transcription):
     """
     Match transcribed text to menu items with proper disambiguation
     Returns: (matches, ambiguous, confidence)
     """
+    start_time = time()
+    
     if not transcription:
         return [], False, 0
     
@@ -115,6 +78,7 @@ def match_food_items(transcription):
     
     # Score all items
     scored_items = []
+    scoring_start = time()
     
     for item in MENU['foods']:
         # Skip unavailable items
@@ -166,6 +130,9 @@ def match_food_items(transcription):
         
         print(f"  {item['name']}: {final_score:.1f}%")
     
+    scoring_time = time() - scoring_start
+    print(f"⏱️ Scoring took: {scoring_time:.3f}s")
+    
     # Sort by score descending
     scored_items.sort(key=lambda x: x[1], reverse=True)
     
@@ -183,8 +150,12 @@ def match_food_items(transcription):
         low_matches = [(item, score) for item, score in scored_items if score >= threshold_low]
         if low_matches:
             print(f"  ⚠️ Low confidence match: {low_matches[0][0]['name']} ({low_matches[0][1]:.1f}%)")
+            total_time = time() - start_time
+            print(f"⏱️ Total matching time: {total_time:.3f}s")
             return [low_matches[0]], False, low_matches[0][1]
         print("  ❌ No matches found")
+        total_time = time() - start_time
+        print(f"⏱️ Total matching time: {total_time:.3f}s")
         return [], False, 0
     
     # Check for ambiguity
@@ -196,16 +167,22 @@ def match_food_items(transcription):
         if top_score - second_score > 20:
             print(f"  🎯 Clear winner: {good_matches[0][0]['name']} ({top_score:.1f}%)")
             print(f"     (Second best: {good_matches[1][0]['name']} ({second_score:.1f}%) - diff: {top_score - second_score:.1f}%)")
+            total_time = time() - start_time
+            print(f"⏱️ Total matching time: {total_time:.3f}s")
             return [good_matches[0]], False, top_score
         
         # Otherwise, it's ambiguous - return all matches
         print(f"  🤔 Ambiguous: {len(good_matches)} items with close scores")
         for item, score in good_matches:
             print(f"     {item['name']}: {score:.1f}%")
+        total_time = time() - start_time
+        print(f"⏱️ Total matching time: {total_time:.3f}s")
         return good_matches, True, top_score
     
     # Single match
-    print(f"  🎯 Single match: {good_matches[0][0]['name']} ({good_matches[0][1]:.1f}%)")#LOG
+    print(f"  🎯 Single match: {good_matches[0][0]['name']} ({good_matches[0][1]:.1f}%)")
+    total_time = time() - start_time
+    print(f"⏱️ Total matching time: {total_time:.3f}s")
     return good_matches, False, good_matches[0][1]
 
 @app.route('/')
@@ -214,30 +191,60 @@ def index():
         session['cart'] = []
     return render_template('index.html', menu=MENU['foods'])
 
+@app.route('/cart')
+def cart_page():
+    cart = session.get('cart', [])
+    # Ensure all values are integers
+    for item in cart:
+        item['price'] = int(item['price']) if item['price'] else 0
+        item['quantity'] = int(item['quantity']) if item['quantity'] else 0
+    total = sum(int(item['price']) * int(item['quantity']) for item in cart)
+    return render_template('cart.html', cart=cart, total=total)
+
 @app.route('/upload_audio', methods=['POST'])
 def upload_audio():
     try:
+        total_start = time()
+        
+        # Step 1: Receive audio data
+        receive_start = time()
         audio_data = request.json.get('audio_data')
         if not audio_data:
             return jsonify({'error': 'No audio data received'}), 400
+        receive_time = time() - receive_start
+        print(f"⏱️ Receive audio data: {receive_time:.3f}s")
         
+        # Step 2: Decode audio
+        decode_start = time()
         audio_bytes = base64.b64decode(audio_data.split(',')[1])
+        decode_time = time() - decode_start
+        print(f"⏱️ Decode audio: {decode_time:.3f}s")
+        
+        # Step 3: Transcribe
+        transcribe_start = time()
         transcription = transcribe_audio_memory(audio_bytes)
+        transcribe_time = time() - transcribe_start
+        print(f"⏱️ Transcribe audio: {transcribe_time:.3f}s")
+        print(f"📝 Transcription: '{transcription}'")
         
-        print(f"\n📝 Transcription: '{transcription}'")#LOG
-        
-        # Match to menu items with disambiguation
+        # Step 4: Match to menu
+        match_start = time()
         matches, ambiguous, confidence = match_food_items(transcription)
+        match_time = time() - match_start
+        print(f"⏱️ Match to menu: {match_time:.3f}s")
         
-        # Extract quantity from transcription
+        # Step 5: Extract quantity
+        quantity_start = time()
         quantity = 1
         nums_in_ord = get_numbers(transcription)
         if nums_in_ord:
-            quantity=nums_in_ord
-        # for word in transcription.lower().split():
-        #     if word in QUANTITY_KEYWORDS:
-        #         quantity = QUANTITY_KEYWORDS[word]
-        #         break
+            quantity = int(nums_in_ord)
+        quantity_time = time() - quantity_start
+        print(f"⏱️ Extract quantity: {quantity_time:.3f}s")
+        
+        total_time = time() - total_start
+        print(f"⏱️ TOTAL REQUEST TIME: {total_time:.3f}s")
+        print("="*50)
         
         return jsonify({
             'success': True,
@@ -258,9 +265,12 @@ def transcribe_audio_memory(audio_bytes):
         return "Model not available"
     
     try:
-        bt=time()
+        # Step 1: Open WAV
+        open_start = time()
         wav_io = io.BytesIO(audio_bytes)
         wf = wave.open(wav_io, 'rb')
+        open_time = time() - open_start
+        print(f"  ⏱️ Open WAV: {open_time:.3f}s")
         
         channels = wf.getnchannels()
         sample_width = wf.getsampwidth()
@@ -270,28 +280,46 @@ def transcribe_audio_memory(audio_bytes):
             wf.close()
             return "Audio format not supported"
         
+        # Step 2: Initialize recognizer
+        init_start = time()
         rec = KaldiRecognizer(model, framerate)
+        init_time = time() - init_start
+        print(f"  ⏱️ Initialize recognizer: {init_time:.3f}s")
+        
+        # Step 3: Process audio chunks
+        process_start = time()
         transcription_parts = []
         chunk_size = 4000
+        chunks_processed = 0
         
         while True:
             data = wf.readframes(chunk_size)
             if len(data) == 0:
                 break
+            chunks_processed += 1
             if rec.AcceptWaveform(data):
                 result = json.loads(rec.Result())
                 text = result.get('text', '').strip()
                 if text:
                     transcription_parts.append(text)
         
+        process_time = time() - process_start
+        print(f"  ⏱️ Process {chunks_processed} chunks: {process_time:.3f}s")
+        
         wf.close()
         
+        # Step 4: Get final result
+        final_start = time()
         final_result = json.loads(rec.FinalResult())
         final_text = final_result.get('text', '').strip()
         if final_text:
             transcription_parts.append(final_text)
-        print(f"trn took {time()-bt}")#LOG
-        return " ".join(transcription_parts).strip() or "No speech detected"
+        final_time = time() - final_start
+        print(f"  ⏱️ Get final result: {final_time:.3f}s")
+        
+        result = " ".join(transcription_parts).strip() or "No speech detected"
+        
+        return result
         
     except Exception as e:
         print(f"Transcription error: {e}")
@@ -300,10 +328,13 @@ def transcribe_audio_memory(audio_bytes):
 @app.route('/add_to_cart', methods=['POST'])
 def add_to_cart():
     try:
+        start_time = time()
+        
         data = request.json
         item_id = data.get('item_id')
-        quantity = data.get('quantity', 1)
+        quantity = int(data.get('quantity', 1))
         
+        # Find the item in menu
         item = next((f for f in MENU['foods'] if f['id'] == item_id), None)
         if not item:
             return jsonify({'error': 'Item not found'}), 404
@@ -311,27 +342,35 @@ def add_to_cart():
         if not item.get('available', True):
             return jsonify({'error': 'Item is not available'}), 400
         
+        # Ensure cart exists
         if 'cart' not in session:
             session['cart'] = []
         
+        # Check if item already in cart
         for cart_item in session['cart']:
             if cart_item['id'] == item_id:
-                cart_item['quantity'] += quantity
+                cart_item['quantity'] = int(cart_item.get('quantity', 0)) + quantity
                 session.modified = True
+                elapsed = time() - start_time
+                print(f"⏱️ Add to cart (update): {elapsed:.3f}s")
                 return jsonify({
                     'success': True, 
                     'message': f"Added {quantity} more {item['name']} to cart",
                     'cart': session['cart']
                 })
         
+        # Add new item
         session['cart'].append({
             'id': item['id'],
             'name': item['name'],
-            'price': item['price'],
+            'price': int(item['price']),  # Ensure integer
             'quantity': quantity,
             'unit': item['unit']
         })
         session.modified = True
+        
+        elapsed = time() - start_time
+        print(f"⏱️ Add to cart (new): {elapsed:.3f}s")
         
         return jsonify({
             'success': True,
@@ -346,12 +385,17 @@ def add_to_cart():
 @app.route('/remove_from_cart', methods=['POST'])
 def remove_from_cart():
     try:
+        start_time = time()
+        
         data = request.json
         item_id = data.get('item_id')
         
         if 'cart' in session:
             session['cart'] = [item for item in session['cart'] if item['id'] != item_id]
             session.modified = True
+        
+        elapsed = time() - start_time
+        print(f"⏱️ Remove from cart: {elapsed:.3f}s")
         
         return jsonify({
             'success': True,
@@ -365,14 +409,20 @@ def remove_from_cart():
 @app.route('/checkout', methods=['POST'])
 def checkout():
     try:
+        start_time = time()
+        
         cart = session.get('cart', [])
         if not cart:
             return jsonify({'error': 'Cart is empty'}), 400
         
-        total = sum(item['price'] * item['quantity'] for item in cart)
+        # Ensure all values are integers for calculation
+        total = sum(int(item.get('price', 0)) * int(item.get('quantity', 0)) for item in cart)
         
         session['cart'] = []
         session.modified = True
+        
+        elapsed = time() - start_time
+        print(f"⏱️ Checkout: {elapsed:.3f}s")
         
         return jsonify({
             'success': True,
@@ -387,9 +437,22 @@ def checkout():
 
 @app.route('/get_cart', methods=['GET'])
 def get_cart():
+    start_time = time()
+    
+    cart = session.get('cart', [])
+    # Ensure all values are integers
+    for item in cart:
+        item['price'] = int(item.get('price', 0))
+        item['quantity'] = int(item.get('quantity', 0))
+    
+    total = sum(int(item['price']) * int(item['quantity']) for item in cart)
+    
+    elapsed = time() - start_time
+    print(f"⏱️ Get cart: {elapsed:.3f}s")
+    
     return jsonify({
-        'cart': session.get('cart', []),
-        'total': sum(item['price'] * item['quantity'] for item in session.get('cart', []))
+        'cart': cart,
+        'total': total
     })
 
 if __name__ == '__main__':

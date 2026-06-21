@@ -1,14 +1,37 @@
 import  requests
 from enc import encode_array, decode_array
 from datetime import datetime, timezone
+import hashlib
+import base64
+
+def generate_password(raw_string):
+    """
+    Generate password following the chain:
+    rawString -> MD5 -> SHA256 -> Base64
+    """
+    # Step 1: MD5 hash of raw string
+    md5_hash = hashlib.md5(raw_string.encode('utf-8')).hexdigest()
+    
+    # Step 2: SHA256 of the MD5 hash
+    sha256_hash = hashlib.sha256(md5_hash.encode('utf-8')).hexdigest()
+    
+    # Step 3: Base64 encode the SHA256 hash
+    base64_encoded = base64.b64encode(sha256_hash.encode('utf-8')).decode('utf-8')
+    
+    return base64_encoded
+
 
 def curr_time_formatted():
     now_utc = datetime.now(timezone.utc)
     formatted_time = now_utc.strftime('%Y-%m-%dT%H:%M:%SZ')
     return formatted_time
 
+        
+        # HXP6kx22QDNNg7qTZ8VC1za4dgrF4qvs
 def make_token(clerk_id):
     token_array={
+        # "username":"bak",
+        # "password":"mahiat",
         "username":"helper_ai",
         "password":"helper_ai%(!1111ST@H*",
         "ClerkID":int(clerk_id),
@@ -194,9 +217,30 @@ def report_error(base_url, clerk_id,
     rsp = requests.post(url,headers=headers, json=body)
     return rsp.json()
 
+
+def list_v1_restaurant_foods(base_url, restaurant_id):
+    raw_string = "miriumertu"
+    url = f"{base_url}/hotel/agency/api/restaurant/app.php"
+    password = generate_password(raw_string)
+    body = {"user": "bakold", 
+        "pass": password,
+        "action":"food_list",
+        "restaurant_id":restaurant_id
+        }
+    response = requests.post(url, data=body)
+        
+
+    return response.json()
+
 if __name__=="__main__":
     import json
-    print(json.dumps(list_restaurant_foods('https://hotel.alahms.com',1,4), indent=2))
+    url="https://hotel.alahms.com"
+    hotel_url = "http://api.asacrs.com:10020" # aban
+    bu = "http://217.219.71.138:40271" #aban
+    # print(json.dumps(list_restaurant_foods(url,1,5), indent=2))
+    # print(json.dumps(get_configs(url,1,'hotel_name'), indent=2))
+    print(json.dumps(list_v1_restaurant_foods(bu,2), indent=2))
+
     # print(json.dumps(create_engineering_task('https://hotel.alahms.com',4976, 6, 'there is a problem', [3]), indent=2))
     # print(json.dumps(list_hotel_rooms('https://hotel.alahms.com',4976), indent=2))
     # print(json.dumps(list_engineering_units('https://hotel.alahms.com',4976), indent=2))
