@@ -1,3 +1,8 @@
+RESTAURANT_CODE=2
+RESTAURANT_NAME="کافی شاپ"
+WAITER_CODE=70
+WAITER_NAME="آقای سالاری"
+
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 import os
 import base64
@@ -9,7 +14,9 @@ from thefuzz import fuzz, process
 from collections import defaultdict
 from w2n import get_numbers
 from time import time
-from requester import list_v1_restaurant_foods
+from requester import list_v1_restaurant_foods, register_cart, list_v1_restaurant_tables
+
+
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-here'
@@ -29,6 +36,22 @@ bu = "http://217.219.71.138:40271" #aban
 res_rsp = list_v1_restaurant_foods(bu,2)
 if res_rsp['success']:
     MENU['foods'] = res_rsp['result']
+
+
+TABLES = [
+        {"id": 1, "name": "میز ۱", "status": "available"},
+        {"id": 2, "name": "میز ۲", "status": "available"},
+        {"id": 3, "name": "میز ۳", "status": "occupied"},
+        {"id": 4, "name": "میز ۴", "status": "available"},
+        {"id": 5, "name": "میز ۵", "status": "reserved"},
+        {"id": 6, "name": "میز ۶", "status": "available"},
+        {"id": 7, "name": "میز ۷", "status": "available"},
+        {"id": 8, "name": "میز ۸", "status": "occupied"},
+    ]
+bu = "http://127.0.0.1" #aban local
+res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
+if res['success']:
+    TABLES=res["result"]
 
 QUANTITY_KEYWORDS = {
     'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
@@ -189,7 +212,7 @@ def match_food_items(transcription):
 def index():
     if 'cart' not in session:
         session['cart'] = []
-    return render_template('index.html', menu=MENU['foods'])
+    return render_template('index.html', menu=MENU['foods'], restaurant=RESTAURANT_NAME, waiter=WAITER_NAME, tables=TABLES)
 
 @app.route('/cart')
 def cart_page():
@@ -335,7 +358,10 @@ def add_to_cart():
         quantity = int(data.get('quantity', 1))
         
         # Find the item in menu
-        item = next((f for f in MENU['foods'] if f['id'] == item_id), None)
+
+        print(MENU)#LOG
+        print(item_id)#LOG
+        item = next((f for f in MENU['foods'] if int(f['id']) == item_id), None)
         if not item:
             return jsonify({'error': 'Item not found'}), 404
         
@@ -417,7 +443,13 @@ def checkout():
         
         # Ensure all values are integers for calculation
         total = sum(int(item.get('price', 0)) * int(item.get('quantity', 0)) for item in cart)
+        table=session['selected_table']
         
+        restaurantResponse = register_cart(cart,RESTAURANT_CODE,WAITER_CODE,table)
+
+        if not restaurantResponse['success']:
+            raise Exception(restaurantResponse['message'])
+
         session['cart'] = []
         session.modified = True
         
@@ -426,7 +458,7 @@ def checkout():
         
         return jsonify({
             'success': True,
-            'message': 'Order placed successfully!',
+            'message': restaurantResponse['message'],
             'order': cart,
             'total': total
         })
@@ -454,6 +486,23 @@ def get_cart():
         'cart': cart,
         'total': total
     })
+
+@app.route('/select_table', methods=['POST'])
+def select_table():
+    try:
+        data = request.json
+        table_id = data.get('table_id')
+        
+        if table_id:
+            session['selected_table'] = table_id
+            session.modified = True
+            return jsonify({'success': True, 'table_id': table_id})
+        
+        return jsonify({'error': 'No table ID provided'}), 400
+        
+    except Exception as e:
+        print(f"Error selecting table: {e}")
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)

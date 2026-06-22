@@ -3,6 +3,7 @@ from enc import encode_array, decode_array
 from datetime import datetime, timezone
 import hashlib
 import base64
+import phpserialize
 
 def generate_password(raw_string):
     """
@@ -39,6 +40,12 @@ def make_token(clerk_id):
     }
     token = encode_array(token_array,'HXP6kx22QDNNg7qTZ8VC1za4dgrF4qvs')
     return token
+
+def make_v1_token(dct):
+    serial_bytes = phpserialize.dumps(dct)
+    first_md5 = hashlib.md5(serial_bytes).hexdigest()
+    final_md5 = hashlib.md5(first_md5.encode('utf-8')).hexdigest()
+    return final_md5
 #____________________________________________________________________READ FUNDAMENTAL INFO (CODDING)
 def get_configs(base_url, clerk_id, config_names):
     url = f"{base_url}/api/config/get-config"
@@ -228,21 +235,69 @@ def list_v1_restaurant_foods(base_url, restaurant_id):
         "restaurant_id":restaurant_id
         }
     response = requests.post(url, data=body)
-        
+    response = response.json()
+    if response["success"]:
+        for pos, row in enumerate(response["result"]):
+            response["result"][pos]["id"] = int(row['id'])
 
+    return response
+
+def list_v1_restaurant_tables(base_url,restaurant_id):
+    url = f"{base_url}/hotel/agency/api/restaurant/app.php"
+    raw_string = "miriumertu"
+    password = generate_password(raw_string)
+    body = {"user": "bakold", 
+        "pass": password,
+        "action":"desk_list",
+        "restaurant_id":restaurant_id
+        }
+    response = requests.post(url, data=body)
+    response = response.json()
+    if response["success"]:
+        for pos, row in enumerate(response["result"]):
+            response["result"][pos]["id"] = int(row['id'])
+            response["result"][pos]["name"] = f"میز شماره {row['id']}"
+            response["result"][pos]["status"] = 'occupied' if row['status']=='1' else 'available'
+    return response
+
+
+def register_order(base_url, body):
+    url = f"{base_url}/hotel/agency/api/restaurant/index.php"
+    token = make_v1_token(body)
+    body['token']=token
+    headers = {
+        'content-type': 'application/json'
+    }
+    response = requests.post(url, json=body, headers=headers)
     return response.json()
+
+def register_cart(cart,restaurant,waiter,table):
+    food_list={}
+    for item in cart:
+        food_list[item['id']]=item['quantity']
+
+    
+    bdy={
+        "user": "asa", 
+        "pass": "asasystem",
+        "ip_id":7,
+        "action":"register_order",
+        "restaurant_id":restaurant,
+        "food_list":food_list,
+        "clerk":1,
+        "send_type":0,
+        "desk":table
+    }
+    locla_bu="http://127.0.0.1"
+
+    return register_order(locla_bu,bdy)
+    
+
 
 if __name__=="__main__":
     import json
     url="https://hotel.alahms.com"
     hotel_url = "http://api.asacrs.com:10020" # aban
     bu = "http://217.219.71.138:40271" #aban
-    # print(json.dumps(list_restaurant_foods(url,1,5), indent=2))
-    # print(json.dumps(get_configs(url,1,'hotel_name'), indent=2))
-    print(json.dumps(list_v1_restaurant_foods(bu,2), indent=2))
-
-    # print(json.dumps(create_engineering_task('https://hotel.alahms.com',4976, 6, 'there is a problem', [3]), indent=2))
-    # print(json.dumps(list_hotel_rooms('https://hotel.alahms.com',4976), indent=2))
-    # print(json.dumps(list_engineering_units('https://hotel.alahms.com',4976), indent=2))
-    # print(make_room_dirty('https://hotel.alahms.com',4976,1))
-    # print(report_error('http://172.16.151.13:9191',4976))
+    locla_bu="http://127.0.0.1"
+    print(list_v1_restaurant_tables(locla_bu,2))

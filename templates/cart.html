@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سبد خرید</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .cart-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            color: #333;
+            font-size: 28px;
+        }
+        
+        .back-button {
+            background: #6c757d;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .back-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(108, 117, 125, 0.4);
+        }
+        
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .cart-item:last-child {
+            border-bottom: none;
+        }
+        
+        .cart-item .item-info {
+            flex: 1;
+        }
+        
+        .cart-item .item-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 16px;
+        }
+        
+        .cart-item .item-details {
+            font-size: 14px;
+            color: #666;
+            margin-top: 4px;
+        }
+        
+        .cart-item .item-price {
+            font-weight: 600;
+            color: #28a745;
+            font-size: 16px;
+            margin: 0 15px;
+        }
+        
+        .cart-item .remove-btn {
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 20px;
+            padding: 5px 10px;
+            transition: all 0.3s ease;
+            border-radius: 8px;
+        }
+        
+        .cart-item .remove-btn:hover {
+            background: #f8d7da;
+        }
+        
+        .cart-empty {
+            text-align: center;
+            color: #999;
+            padding: 40px 0;
+            font-size: 18px;
+        }
+        
+        .cart-summary {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #e9ecef;
+        }
+        
+        .cart-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+        
+        .cart-total .total-label {
+            color: #333;
+        }
+        
+        .cart-total .total-amount {
+            color: #28a745;
+            font-size: 24px;
+        }
+        
+        .checkout-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .checkout-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(40, 167, 69, 0.4);
+        }
+        
+        .checkout-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .clear-cart-btn {
+            width: 100%;
+            padding: 12px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+        
+        .clear-cart-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(220, 53, 69, 0.4);
+        }
+        
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        
+        @media (max-width: 600px) {
+            .cart-item {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            
+            .cart-item .item-price {
+                margin: 0;
+            }
+            
+            .cart-total {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="cart-panel">
+            <div class="header">
+                <h1>🛒 سبد خرید</h1>
+                <a href="/" class="back-button">← بازگشت به سفارش</a>
+            </div>
+            
+            <div id="errorDiv" class="error"></div>
+            
+            <div id="cartItems">
+                {% if cart %}
+                    {% for item in cart %}
+                    <div class="cart-item">
+                        <div class="item-info">
+                            <div class="item-name">{{ item.name }}</div>
+                            <div class="item-details">{{ item.quantity }} × ﷼{{ "{:,.0f}".format(item.price) }}</div>
+                        </div>
+                        <div class="item-price">﷼{{ "{:,.0f}".format(item.price * item.quantity) }}</div>
+                        <button class="remove-btn" onclick="removeItem({{ item.id }})">✕</button>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="cart-empty">🛒 سبد خرید شما خالی است</div>
+                {% endif %}
+            </div>
+            
+            <div class="cart-summary">
+                <div class="cart-total">
+                    <span class="total-label">مجموع:</span>
+                    <span class="total-amount">﷼{{ "{:,.0f}".format(total) }}</span>
+                </div>
+                
+                <button class="checkout-btn" id="checkoutBtn" {% if not cart %}disabled{% endif %}>
+                    💳 پرداخت و ثبت سفارش
+                </button>
+                
+                {% if cart %}
+                <button class="clear-cart-btn" onclick="clearCart()">
+                    🗑️ خالی کردن سبد
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function removeItem(itemId) {
+            if (!confirm('آیا از حذف این مورد اطمینان دارید؟')) return;
+            
+            try {
+                const response = await fetch('/remove_from_cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_id: itemId })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    showError(data.error || 'خطا در حذف مورد');
+                }
+            } catch (error) {
+                console.error('Error removing item:', error);
+                showError('خطا در حذف مورد');
+            }
+        }
+        
+        async function clearCart() {
+            if (!confirm('آیا از خالی کردن کامل سبد اطمینان دارید؟')) return;
+            
+            const items = document.querySelectorAll('.cart-item');
+            for (const item of items) {
+                const removeBtn = item.querySelector('.remove-btn');
+                if (removeBtn) {
+                    const itemId = parseInt(removeBtn.getAttribute('onclick').match(/\d+/)[0]);
+                    await removeItem(itemId);
+                }
+            }
+        }
+        
+        async function checkout() {
+            if (!confirm('آیا برای ثبت سفارش خود اطمینان دارید؟')) return;
+            
+            try {
+                const response = await fetch('/checkout', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert(`✅ سفارش با موفقیت ثبت شد!\nمجموع: ﷼${data.total.toLocaleString()}`);
+                    window.location.href = '/';
+                } else {
+                    showError(data.error || 'خطا در ثبت نهایی');
+                }
+            } catch (error) {
+                console.error('Error during checkout:', error);
+                showError('خطا در ثبت نهایی');
+            }
+        }
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorDiv');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        // Add event listener for checkout button
+        document.addEventListener('DOMContentLoaded', () => {
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            if (checkoutBtn) {
+                checkoutBtn.addEventListener('click', checkout);
+            }
+        });
+    </script>
+</body>
+</html>

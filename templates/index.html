@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>سفارش صوتی رستوران</title>
     <style>
+        @font-face {
+            font-family: smm;
+            src: url("static/samim.woff");
+        }
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            font-family: smm;
         }
         
         body {
@@ -316,19 +321,300 @@
             border-radius: 8px;
             display: none;
         }
+
+    .table-selector {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border-radius: 16px;
+        padding: 15px 20px;
+        margin: 15px 0 25px 0;
+        border: 2px dashed #dee2e6;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    
+    .table-selector:hover {
+        border-color: #4facfe;
+        box-shadow: 0 4px 15px rgba(79, 172, 254, 0.15);
+    }
+    
+    .table-selector .table-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+    
+    .table-selector .table-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .table-selector .table-title .icon {
+        font-size: 22px;
+    }
+    
+    .table-selector .table-status-text {
+        font-size: 13px;
+        color: #868e96;
+        font-weight: 500;
+    }
+    
+    .table-selector .table-status-text.selected {
+        color: #28a745;
+    }
+    
+    .table-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+        gap: 10px;
+        margin-top: 5px;
+    }
+    
+    .table-item {
+        padding: 10px 8px;
+        border-radius: 12px;
+        border: 2px solid #dee2e6;
+        background: white;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 13px;
+        font-weight: 600;
+        color: #495057;
+        position: relative;
+    }
+    
+    .table-item:hover:not(.unavailable) {
+        transform: translateY(-2px);
+        border-color: #4facfe;
+        box-shadow: 0 4px 12px rgba(79, 172, 254, 0.2);
+    }
+    
+    .table-item:active:not(.unavailable) {
+        transform: scale(0.95);
+    }
+    
+    .table-item .table-number {
+        display: block;
+        font-size: 16px;
+        font-weight: 700;
+    }
+    
+    .table-item .table-status-badge {
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 10px;
+        margin-top: 4px;
+        display: inline-block;
+    }
+    
+    .table-item.available {
+        border-color: #28a745;
+        background: #f0fff4;
+    }
+    
+    .table-item.available:hover {
+        border-color: #28a745;
+        background: #d4edda;
+    }
+    
+    .table-item.occupied {
+        border-color: #dc3545;
+        background: #fff5f5;
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+    
+    .table-item.occupied .table-status-badge {
+        background: #dc3545;
+        color: white;
+    }
+    
+    .table-item.reserved {
+        border-color: #ffc107;
+        background: #fffdf0;
+        cursor: not-allowed;
+        opacity: 0.7;
+    }
+    
+    .table-item.reserved .table-status-badge {
+        background: #ffc107;
+        color: #333;
+    }
+    
+    .table-item.selected {
+        border-color: #4facfe;
+        background: #e3f2fd;
+        box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.3);
+        transform: scale(1.05);
+    }
+    
+    .table-item.selected .table-number {
+        color: #4facfe;
+    }
+    
+    .table-item.unavailable {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
+    
+    .table-item .table-check {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        background: #4facfe;
+        color: white;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+    }
+    
+    .table-item.selected .table-check {
+        display: flex;
+    }
+    
+    .table-confirm-container {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 12px;
+        gap: 10px;
+        align-items: center;
+    }
+    
+    .table-confirm-btn {
+        padding: 8px 24px;
+        border: none;
+        border-radius: 20px;
+        background: #4facfe;
+        color: white;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 8px rgba(79, 172, 254, 0.2);
+        display: none;
+    }
+    
+    .table-confirm-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+    }
+    
+    .table-confirm-btn.show {
+        display: inline-block;
+    }
+    
+    .table-confirm-btn.confirmed {
+        background: #28a745;
+    }
+    
+    .table-clear-btn {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 20px;
+        background: #dc3545;
+        color: white;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: none;
+    }
+    
+    .table-clear-btn.show {
+        display: inline-block;
+    }
+    
+    .table-clear-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+    }
+    
+    @media (max-width: 600px) {
+        .table-grid {
+            grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
+            gap: 8px;
+        }
+        
+        .table-item {
+            padding: 8px 5px;
+            font-size: 12px;
+        }
+        
+        .table-item .table-number {
+            font-size: 14px;
+        }
+        
+        .table-confirm-container {
+            flex-direction: column;
+            align-items: stretch;
+        }
+    }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="main-panel">
             <div class="header">
-                <h1>🎙️ سفارش صوتی</h1>
+                <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 5px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <img style="width: 2rem;" src="static/icons/2BeIdZyy0fFG.png">
+                        <h3>{{restaurant}}</h3>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <img style="width: 2rem;" src="static/icons/34774.png">
+                        <h3>{{waiter}}</h3>
+                    </div>
+                </div>
                 <button class="cart-button" onclick="window.location.href='/cart'">
                     🛒 سبد خرید
                     <span id="cartBadge" class="cart-badge">0</span>
                 </button>
             </div>
-            
+
+            <div class="table-selector">
+                <div class="table-header">
+                    <div class="table-title">
+                        <img style="width: 2rem;" src="static/icons/104301.png">
+                        <span>انتخاب میز</span>
+                    </div>
+                    <div class="table-status-text" id="tableStatusText">لطفا یک میز انتخاب کنید</div>
+                </div>
+                
+                <div class="table-grid" id="tableGrid">
+                    {% for table in tables %}
+                    <div class="table-item {{ table.status }}" 
+                        data-table-id="{{ table.id }}"
+                        data-table-status="{{ table.status }}"
+                        onclick="window.tableSelector.selectTable({{ table.id }})">
+                        <span class="table-number">{{ table.name }}</span>
+                        <span class="table-status-badge">
+                            {% if table.status == 'available' %}✅ موجود
+                            {% elif table.status == 'occupied' %}❌ اشغال
+                            {% elif table.status == 'reserved' %}🔒 رزرو
+                            {% else %}⏳ نامشخص
+                            {% endif %}
+                        </span>
+                        <span class="table-check">✓</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="table-confirm-container">
+                    <span id="selectedTableDisplay" style="font-size: 13px; color: #666; display: none;"></span>
+                    <button class="table-clear-btn" id="tableClearBtn">🗑️ لغو انتخاب</button>
+                    <button class="table-confirm-btn" id="tableConfirmBtn">✅ تایید میز</button>
+                </div>
+            </div>
+                        
             <div class="voice-section">
                 <button id="recordBtn" class="record-button">
                     <span class="icon">🎤</span>
@@ -347,7 +633,7 @@
                 <div id="matchActions" class="match-actions">
                     <button id="confirmBtn" class="btn btn-success">✅ تایید</button>
                     <button id="retryBtn" class="btn btn-secondary">🔄 تلاش دوباره</button>
-                    <button id="cancelBtn" class="btn btn-danger">❌ لغو</button>
+                    <button id="cancelBtn" class="btn btn-danger">☒ لغو</button>
                 </div>
                 
                 <div id="errorDiv" class="error"></div>
@@ -620,6 +906,7 @@
                     html += `
                         <div class="disambiguation-option" onclick="voiceOrder.selectDisambiguation(${item.id})" 
                              style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
+                            
                             <div class="option-name">${item.name}</div>
                             <div class="option-price">﷼${item.price.toLocaleString()}</div>
                             <div class="option-confidence">تطابق: ${Math.round(match.score)}%</div>
@@ -637,17 +924,15 @@
                 this.statusText.style.color = '#856404';
             }
             
-            selectDisambiguation(itemId) {
-                const match = this.currentMatches.find(m => m.item.id === itemId);
-                if (!match) return;
+            selectDisambiguation(itemId) { console.log("entered the function");
+                const match = this.currentMatches.find(m => m.item.id == itemId);
+                if (!match) console.log("no id");
                 
                 if (match.item.available === false) {
                     this.showError('این مورد فعلا ناموجود میباشد');
                     return;
                 }
-                
-                this.selectedItemId = itemId;
-                
+                this.selectedItemId = itemId;                
                 this.matchResult.className = 'match-result success';
                 this.matchResult.innerHTML = `
                     <strong>✅ انتخاب شد: ${match.item.name}</strong><br>
@@ -681,7 +966,7 @@
                     const data = await response.json();
                     
                     if (data.success) {
-                        const item = this.currentMatches.find(m => m.item.id === this.selectedItemId);
+                        const item = this.currentMatches.find(m => m.item.id == this.selectedItemId);
                         this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
                         this.loadCartCount();
                         this.resetMatch();
@@ -753,6 +1038,182 @@
         document.addEventListener('DOMContentLoaded', () => {
             voiceOrder = new VoiceOrdering();
         });
+
+
+// Table Selector with full list support
+class TableSelector {
+    constructor(tables) {
+        this.tables = tables;
+        this.selectedTableId = null;
+        this.confirmedTableId = null;
+        
+        this.tableGrid = document.getElementById('tableGrid');
+        this.tableStatusText = document.getElementById('tableStatusText');
+        this.selectedTableDisplay = document.getElementById('selectedTableDisplay');
+        this.confirmBtn = document.getElementById('tableConfirmBtn');
+        this.clearBtn = document.getElementById('tableClearBtn');
+        
+        this.setupEventListeners();
+        this.updateUI();
+    }
+    
+    setupEventListeners() {
+        this.confirmBtn.addEventListener('click', () => this.confirmTable());
+        this.clearBtn.addEventListener('click', () => this.clearSelection());
+    }
+    
+    selectTable(tableId) {
+        console.log('Selecting table:', tableId); // Debug log
+        const table = this.tables.find(t => t.id === tableId);
+        if (!table) {
+            console.error('Table not found:', tableId);
+            return;
+        }
+        
+        // Check if table is available
+        if (table.status !== 'available') {
+            this.showStatus(`❌ ${table.name} در دسترس نیست`, 'error');
+            return;
+        }
+        
+        this.selectedTableId = tableId;
+        this.updateUI();
+        this.showStatus(`✅ ${table.name} انتخاب شد`, 'success');
+        
+        // Show confirm button
+        this.confirmBtn.classList.add('show');
+        this.clearBtn.classList.add('show');
+        this.selectedTableDisplay.style.display = 'block';
+        this.selectedTableDisplay.textContent = `میز انتخاب شده: ${table.name}`;
+    }
+    
+    confirmTable() {
+        if (!this.selectedTableId) return;
+        
+        const table = this.tables.find(t => t.id === this.selectedTableId);
+        if (!table) return;
+        
+        this.confirmedTableId = this.selectedTableId;
+        this.confirmBtn.classList.add('confirmed');
+        this.confirmBtn.textContent = '✅ تایید شد!';
+        this.showStatus(`✅ ${table.name} تایید شد`, 'confirmed');
+        
+        // Disable all table clicks
+        document.querySelectorAll('.table-item').forEach(el => {
+            if (parseInt(el.dataset.tableId) !== this.selectedTableId) {
+                el.style.opacity = '0.4';
+                el.style.cursor = 'not-allowed';
+            }
+        });
+        
+        // Callback if set
+        if (this.onTableConfirmed) {
+            this.onTableConfirmed(this.confirmedTableId);
+        }
+        
+        // Send to server
+        console.log(`Table ${this.confirmedTableId} confirmed`);
+        this.sendTableToServer(this.confirmedTableId);
+    }
+    
+    clearSelection() {
+        this.selectedTableId = null;
+        this.confirmedTableId = null;
+        this.confirmBtn.classList.remove('confirmed');
+        this.confirmBtn.textContent = '✅ تایید میز';
+        this.confirmBtn.classList.remove('show');
+        this.clearBtn.classList.remove('show');
+        this.selectedTableDisplay.style.display = 'none';
+        this.showStatus('لطفا یک میز انتخاب کنید', 'info');
+        
+        // Re-enable all tables
+        document.querySelectorAll('.table-item').forEach(el => {
+            el.style.opacity = '';
+            el.style.cursor = '';
+        });
+        
+        this.updateUI();
+    }
+    
+    showStatus(message, type) {
+        this.tableStatusText.textContent = message;
+        this.tableStatusText.className = 'table-status-text';
+        if (type === 'success') {
+            this.tableStatusText.style.color = '#28a745';
+        } else if (type === 'error') {
+            this.tableStatusText.style.color = '#dc3545';
+        } else if (type === 'confirmed') {
+            this.tableStatusText.style.color = '#28a745';
+            this.tableStatusText.style.fontWeight = '700';
+        } else {
+            this.tableStatusText.style.color = '#868e96';
+        }
+    }
+    
+    updateUI() {
+        // Update all table items
+        document.querySelectorAll('.table-item').forEach(el => {
+            const tableId = parseInt(el.dataset.tableId);
+            el.classList.remove('selected');
+            
+            if (tableId === this.selectedTableId) {
+                el.classList.add('selected');
+            }
+            
+            // Disable unavailable tables
+            if (el.dataset.tableStatus !== 'available') {
+                el.classList.add('unavailable');
+            }
+        });
+    }
+    
+    sendTableToServer(tableId) {
+        // Send the selected table to the server
+        fetch('/select_table', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ table_id: tableId })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Table saved to session:', data);
+            }
+        })
+        .catch(error => {
+            console.error('Error saving table:', error);
+        });
+    }
+    
+    // Callback when table is confirmed
+    onTableConfirmed(callback) {
+        this.onTableConfirmed = callback;
+    }
+    
+    getConfirmedTable() {
+        return this.confirmedTableId;
+    }
+}
+
+// Initialize with tables from backend
+// Make sure this runs after DOM is loaded
+let tableSelector = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    const tables = {{ tables|tojson }};
+    tableSelector = new TableSelector(tables);
+    
+    // Make it globally accessible
+    window.tableSelector = tableSelector;
+    
+    // Optional: Do something when table is confirmed
+    tableSelector.onTableConfirmed((tableId) => {
+        console.log(`✅ Table ${tableId} confirmed!`);
+        // You can update UI, show message, etc.
+    });
+});
     </script>
 </body>
 </html>

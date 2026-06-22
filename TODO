@@ -3,8 +3,14 @@
 3. handle ssh certification and test on mobile ✅
 4. seperate order taking and shopping card ✅
 5. start working with actual restaurant data ✅
-6. have the page fixed on one restaurant for one waiter 
-7. send orders to restaurant
+6. have the page fixed on one restaurant for one waiter ✅
+7. send orders to restaurant ✅
+8. add a select table combo to the index
+8/1. find out what each table status means and adjust accordingly
+
+9. get all required data from the attempt to fetch '/' route
+    
     BUGS
-8. look at a foods remaining qty before taking an order on that food
+8. look at a foods remaining qty before taking an order on that food ✅
 1. funny bug: saying just kebab will get you ceasor salad
+2. when more than one choice, clicking is not selecting the item ✅
