@@ -322,10 +322,10 @@
             display: none;
         }
 
-    .table-selector {
+       .table-selector {
         background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
         border-radius: 16px;
-        padding: 15px 20px;
+        padding: 12px 20px;
         margin: 15px 0 25px 0;
         border: 2px dashed #dee2e6;
         transition: all 0.3s ease;
@@ -341,7 +341,13 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 12px;
+        cursor: pointer;
+        user-select: none;
+        padding: 4px 0;
+    }
+    
+    .table-selector .table-header:hover .table-title {
+        color: #4facfe;
     }
     
     .table-selector .table-title {
@@ -351,20 +357,70 @@
         font-size: 14px;
         font-weight: 600;
         color: #495057;
+        transition: color 0.2s ease;
     }
     
     .table-selector .table-title .icon {
         font-size: 22px;
     }
     
+    .table-selector .table-count {
+        font-size: 12px;
+        font-weight: 400;
+        color: #868e96;
+        background: #e9ecef;
+        padding: 2px 10px;
+        border-radius: 12px;
+    }
+    
     .table-selector .table-status-text {
         font-size: 13px;
         color: #868e96;
         font-weight: 500;
+        transition: all 0.3s ease;
     }
     
     .table-selector .table-status-text.selected {
         color: #28a745;
+    }
+    
+    .table-toggle-btn {
+        background: none;
+        border: none;
+        color: #868e96;
+        cursor: pointer;
+        padding: 4px 8px;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+        font-size: 16px;
+    }
+    
+    .table-toggle-btn:hover {
+        background: #dee2e6;
+        color: #495057;
+    }
+    
+    .table-toggle-btn .toggle-icon {
+        display: inline-block;
+        transition: transform 0.3s ease;
+    }
+    
+    .table-toggle-btn .toggle-icon.collapsed {
+        transform: rotate(-90deg);
+    }
+    
+    .table-content {
+        overflow: hidden;
+        max-height: 800px;
+        transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.3s ease;
+        opacity: 1;
+        margin-top: 12px;
+    }
+    
+    .table-content.collapsed {
+        max-height: 0;
+        opacity: 0;
+        margin-top: 0;
     }
     
     .table-grid {
@@ -483,10 +539,11 @@
     
     .table-confirm-container {
         display: flex;
-        justify-content: flex-end;
+        justify-content: space-between;
+        align-items: center;
         margin-top: 12px;
         gap: 10px;
-        align-items: center;
+        flex-wrap: wrap;
     }
     
     .table-confirm-btn {
@@ -538,7 +595,36 @@
         box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
     }
     
+    /* Scrollable grid for many tables */
+    .table-grid-wrapper {
+        max-height: 300px;
+        overflow-y: auto;
+        padding-right: 5px;
+    }
+    
+    .table-grid-wrapper::-webkit-scrollbar {
+        width: 6px;
+    }
+    
+    .table-grid-wrapper::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    
+    .table-grid-wrapper::-webkit-scrollbar-thumb {
+        background: #c1c7cd;
+        border-radius: 10px;
+    }
+    
+    .table-grid-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #a8b0b8;
+    }
+    
     @media (max-width: 600px) {
+        .table-selector {
+            padding: 10px 15px;
+        }
+        
         .table-grid {
             grid-template-columns: repeat(auto-fill, minmax(65px, 1fr));
             gap: 8px;
@@ -556,6 +642,15 @@
         .table-confirm-container {
             flex-direction: column;
             align-items: stretch;
+        }
+        
+        .table-selector .table-header {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .table-selector .table-status-text {
+            font-size: 12px;
         }
     }
     </style>
@@ -580,38 +675,47 @@
                 </button>
             </div>
 
-            <div class="table-selector">
-                <div class="table-header">
+            <div class="table-selector" id="tableSelector">
+                <div class="table-header" id="tableHeader">
                     <div class="table-title">
                         <img style="width: 2rem;" src="static/icons/104301.png">
                         <span>انتخاب میز</span>
+                        <span class="table-count" id="tableCount"></span>
                     </div>
-                    <div class="table-status-text" id="tableStatusText">لطفا یک میز انتخاب کنید</div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="table-status-text" id="tableStatusText">لطفا یک میز انتخاب کنید</div>
+                        <button class="table-toggle-btn" id="tableToggleBtn">
+                            <span class="toggle-icon">▼</span>
+                        </button>
+                    </div>
                 </div>
                 
-                <div class="table-grid" id="tableGrid">
-                    {% for table in tables %}
-                    <div class="table-item {{ table.status }}" 
-                        data-table-id="{{ table.id }}"
-                        data-table-status="{{ table.status }}"
-                        onclick="window.tableSelector.selectTable({{ table.id }})">
-                        <span class="table-number">{{ table.name }}</span>
-                        <span class="table-status-badge">
-                            {% if table.status == 'available' %}✅ موجود
-                            {% elif table.status == 'occupied' %}❌ اشغال
-                            {% elif table.status == 'reserved' %}🔒 رزرو
-                            {% else %}⏳ نامشخص
-                            {% endif %}
-                        </span>
-                        <span class="table-check">✓</span>
+                <div class="table-content" id="tableContent">
+                    <div class="table-grid" id="tableGrid">
+                        {% for table in tables %}
+                        <div class="table-item {{ table.status }}" 
+                            data-table-id="{{ table.id }}"
+                            data-table-status="{{ table.status }}">
+                            <span class="table-number">{{ table.name }}</span>
+                            <span class="table-status-badge">
+                                {% if table.status == 'available' %}✅ موجود
+                                {% elif table.status == 'occupied' %}❌ اشغال
+                                {% elif table.status == 'reserved' %}🔒 رزرو
+                                {% else %}⏳ نامشخص
+                                {% endif %}
+                            </span>
+                            <span class="table-check">✓</span>
+                        </div>
+                        {% endfor %}
                     </div>
-                    {% endfor %}
-                </div>
-                
-                <div class="table-confirm-container">
-                    <span id="selectedTableDisplay" style="font-size: 13px; color: #666; display: none;"></span>
-                    <button class="table-clear-btn" id="tableClearBtn">🗑️ لغو انتخاب</button>
-                    <button class="table-confirm-btn" id="tableConfirmBtn">✅ تایید میز</button>
+                    
+                    <div class="table-confirm-container">
+                        <span id="selectedTableDisplay" style="font-size: 13px; color: #666; display: none;"></span>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="table-clear-btn" id="tableClearBtn">🗑️ لغو انتخاب</button>
+                            <button class="table-confirm-btn" id="tableConfirmBtn">✅ تایید میز</button>
+                        </div>
+                    </div>
                 </div>
             </div>
                         
@@ -1038,32 +1142,93 @@
         document.addEventListener('DOMContentLoaded', () => {
             voiceOrder = new VoiceOrdering();
         });
-
-
-// Table Selector with full list support
+// Table Selector with collapse/expand
 class TableSelector {
-    constructor(tables) {
+    constructor(tables, selectedTableId=null) {
+        this.selectedTableId = selectedTableId;
         this.tables = tables;
-        this.selectedTableId = null;
         this.confirmedTableId = null;
+        this.isCollapsed = false;
         
         this.tableGrid = document.getElementById('tableGrid');
         this.tableStatusText = document.getElementById('tableStatusText');
         this.selectedTableDisplay = document.getElementById('selectedTableDisplay');
         this.confirmBtn = document.getElementById('tableConfirmBtn');
         this.clearBtn = document.getElementById('tableClearBtn');
+        this.tableContent = document.getElementById('tableContent');
+        this.tableToggleBtn = document.getElementById('tableToggleBtn');
+        this.tableHeader = document.getElementById('tableHeader');
+        this.tableCount = document.getElementById('tableCount');
+        
+        // Update table count
+        const availableCount = this.tables.filter(t => t.status === 'available').length;
+        this.tableCount.textContent = `${availableCount} / ${this.tables.length} موجود`;
         
         this.setupEventListeners();
         this.updateUI();
+
+        if (this.selectedTableId) {
+            this.restoreSelectedTable(this.selectedTableId);
+        }
     }
-    
+
+    restoreSelectedTable(tableId) {
+        const table = this.tables.find(t => t.id === tableId);
+        if (!table) return;
+        
+        // Check if table is still available
+        if (table.status !== 'available') {
+            // Table is no longer available, clear it
+            this.clearSelection();
+            this.sendClearToServer();
+            return;
+        }
+        this.selectTable(tableId);
+    }
     setupEventListeners() {
+        // Toggle collapse/expand
+        this.tableToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.toggleCollapse();
+        });
+        
+        this.tableHeader.addEventListener('click', (e) => {
+            // Don't toggle if clicking on buttons
+            if (e.target.closest('.table-toggle-btn') || 
+                e.target.closest('.table-confirm-btn') || 
+                e.target.closest('.table-clear-btn')) {
+                return;
+            }
+            this.toggleCollapse();
+        });
+        
         this.confirmBtn.addEventListener('click', () => this.confirmTable());
         this.clearBtn.addEventListener('click', () => this.clearSelection());
+        
+        // Event delegation for table items
+        this.tableGrid.addEventListener('click', (e) => {
+            const tableItem = e.target.closest('.table-item');
+            if (!tableItem) return;
+            
+            const tableId = parseInt(tableItem.dataset.tableId);
+            if (tableId) {
+                this.selectTable(tableId);
+            }
+        });
+    }
+    
+    toggleCollapse() {
+        this.isCollapsed = !this.isCollapsed;
+        this.tableContent.classList.toggle('collapsed', this.isCollapsed);
+        const icon = this.tableToggleBtn.querySelector('.toggle-icon');
+        icon.classList.toggle('collapsed', this.isCollapsed);
+        
+        // Update button tooltip
+        this.tableToggleBtn.title = this.isCollapsed ? 'باز کردن' : 'بستن';
     }
     
     selectTable(tableId) {
-        console.log('Selecting table:', tableId); // Debug log
+        console.log('Selecting table:', tableId);
         const table = this.tables.find(t => t.id === tableId);
         if (!table) {
             console.error('Table not found:', tableId);
@@ -1079,6 +1244,12 @@ class TableSelector {
         this.selectedTableId = tableId;
         this.updateUI();
         this.showStatus(`✅ ${table.name} انتخاب شد`, 'success');
+        
+        this.confirmTable();
+        // Auto-collapse after selection
+        if (!this.isCollapsed) {
+            this.toggleCollapse();
+        }
         
         // Show confirm button
         this.confirmBtn.classList.add('show');
@@ -1133,6 +1304,11 @@ class TableSelector {
         });
         
         this.updateUI();
+        
+        // If collapsed, expand to show tables
+        if (this.isCollapsed) {
+            this.toggleCollapse();
+        }
     }
     
     showStatus(message, type) {
@@ -1168,7 +1344,6 @@ class TableSelector {
     }
     
     sendTableToServer(tableId) {
-        // Send the selected table to the server
         fetch('/select_table', {
             method: 'POST',
             headers: {
@@ -1187,7 +1362,6 @@ class TableSelector {
         });
     }
     
-    // Callback when table is confirmed
     onTableConfirmed(callback) {
         this.onTableConfirmed = callback;
     }
@@ -1197,21 +1371,17 @@ class TableSelector {
     }
 }
 
-// Initialize with tables from backend
-// Make sure this runs after DOM is loaded
+// Initialize
 let tableSelector = null;
 
 document.addEventListener('DOMContentLoaded', function() {
     const tables = {{ tables|tojson }};
-    tableSelector = new TableSelector(tables);
-    
-    // Make it globally accessible
+    const selected = {{selected_table}} ;
+    tableSelector = new TableSelector(tables, selected);
     window.tableSelector = tableSelector;
     
-    // Optional: Do something when table is confirmed
     tableSelector.onTableConfirmed((tableId) => {
         console.log(`✅ Table ${tableId} confirmed!`);
-        // You can update UI, show message, etc.
     });
 });
     </script>

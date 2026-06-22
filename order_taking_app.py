@@ -212,7 +212,11 @@ def match_food_items(transcription):
 def index():
     if 'cart' not in session:
         session['cart'] = []
-    return render_template('index.html', menu=MENU['foods'], restaurant=RESTAURANT_NAME, waiter=WAITER_NAME, tables=TABLES)
+    select_table=0
+    if 'selected_table' in session:
+        select_table=session['selected_table']
+        print(f"there is a table, now passing to frontend id={select_table}")
+    return render_template('index.html', menu=MENU['foods'], restaurant=RESTAURANT_NAME, waiter=WAITER_NAME, tables=TABLES, selected_table=select_table)
 
 @app.route('/cart')
 def cart_page():
