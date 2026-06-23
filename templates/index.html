@@ -111,6 +111,17 @@
             background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
             animation: pulse 1.5s infinite;
         }
+
+        .record-button.pressed {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            animation: pulse 1.5s infinite;
+            transform: scale(0.95);
+            box-shadow: 0 0 30px rgba(79, 172, 254, 0.6);
+        }
+
+        .record-button.pressed .status {
+            color: white;
+        }
         
         @keyframes pulse {
             0% { box-shadow: 0 0 0 0 rgba(79, 172, 254, 0.7); }
@@ -969,12 +980,14 @@
                             تعداد: ${this.currentQuantity}<br>
                             اطمینان: ${Math.round(match.score)}%
                         `;
-                        this.matchResult.style.display = 'block';
-                        this.disambiguationContainer.innerHTML = '';
-                        this.matchActions.className = 'match-actions show';
-                        
-                        this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
-                        this.statusText.style.color = '#28a745';
+                        // this.matchResult.style.display = 'block';
+                        // this.disambiguationContainer.innerHTML = '';
+                        // this.matchActions.className = 'match-actions show';
+                        // 
+                        // this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
+                        // this.statusText.style.color = '#28a745';
+
+                        this.confirmOrder();
                     }
                 } else {
                     this.matchResult.className = 'match-result error';
@@ -1052,6 +1065,8 @@
             }
             
             async confirmOrder() {
+                playNotification();
+
                 if (!this.selectedItemId) {
                     this.showError('ابتدا یک مورد را انتخاب نمایید');
                     return;
@@ -1167,7 +1182,7 @@ class TableSelector {
         this.setupEventListeners();
         this.updateUI();
 
-        if (this.selectedTableId) {
+        if (this.selectedTableId>0) {
             this.restoreSelectedTable(this.selectedTableId);
         }
     }
@@ -1376,7 +1391,7 @@ let tableSelector = null;
 
 document.addEventListener('DOMContentLoaded', function() {
     const tables = {{ tables|tojson }};
-    const selected = {{selected_table}} ;
+    const selected = {{selected_table}};
     tableSelector = new TableSelector(tables, selected);
     window.tableSelector = tableSelector;
     
@@ -1384,6 +1399,14 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log(`✅ Table ${tableId} confirmed!`);
     });
 });
+
+
+
+
+function playNotification() {
+  const audio = new Audio('/static/beep-07a.mp3');
+  audio.play().catch(err => console.error('Could not play sound:', err));
+}
     </script>
 </body>
 </html>
