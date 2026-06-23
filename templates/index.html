@@ -772,391 +772,608 @@
     </div>
 
     <script>
-        class VoiceOrdering {
-            constructor() {
-                this.mediaRecorder = null;
-                this.audioChunks = [];
-                this.isRecording = false;
-                this.currentMatches = [];
-                this.currentQuantity = 1;
-                this.selectedItemId = null;
-                this.isAmbiguous = false;
-                
-                this.recordBtn = document.getElementById('recordBtn');
-                this.statusText = document.getElementById('statusText');
-                this.transcriptionBox = document.getElementById('transcriptionBox');
-                this.matchResult = document.getElementById('matchResult');
-                this.matchActions = document.getElementById('matchActions');
-                this.disambiguationContainer = document.getElementById('disambiguationContainer');
-                this.errorDiv = document.getElementById('errorDiv');
-                this.confirmBtn = document.getElementById('confirmBtn');
-                this.retryBtn = document.getElementById('retryBtn');
-                this.cancelBtn = document.getElementById('cancelBtn');
-                this.cartBadge = document.getElementById('cartBadge');
-                
-                this.setupEventListeners();
-                this.loadCartCount();
+class VoiceOrdering {
+    constructor() {
+        this.mediaRecorder = null;
+        this.audioChunks = [];
+        this.isRecording = false;
+        this.isHolding = false;
+        this.currentMatches = [];
+        this.currentQuantity = 1;
+        this.selectedItemId = null;
+        this.isAmbiguous = false;
+        
+        this.recordBtn = document.getElementById('recordBtn');
+        this.statusText = document.getElementById('statusText');
+        this.transcriptionBox = document.getElementById('transcriptionBox');
+        this.matchResult = document.getElementById('matchResult');
+        this.matchActions = document.getElementById('matchActions');
+        this.disambiguationContainer = document.getElementById('disambiguationContainer');
+        this.errorDiv = document.getElementById('errorDiv');
+        this.confirmBtn = document.getElementById('confirmBtn');
+        this.retryBtn = document.getElementById('retryBtn');
+        this.cancelBtn = document.getElementById('cancelBtn');
+        this.cartBadge = document.getElementById('cartBadge');
+        
+        this.setupEventListeners();
+        this.loadCartCount();
+    }
+    
+    setupEventListeners() {
+        // Remove any existing listeners by cloning
+        const newBtn = this.recordBtn.cloneNode(true);
+        this.recordBtn.parentNode.replaceChild(newBtn, this.recordBtn);
+        this.recordBtn = document.getElementById('recordBtn');
+        
+        // Mouse events - Hold to record, release to stop
+        this.recordBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            console.log('🟢 mousedown - starting hold');
+            this.handlePressStart();
+        });
+        
+        this.recordBtn.addEventListener('mouseup', (e) => {
+            e.preventDefault();
+            console.log('🔴 mouseup - releasing');
+            this.handlePressEnd();
+        });
+        
+        this.recordBtn.addEventListener('mouseleave', (e) => {
+            console.log('🐭 mouseleave');
+            if (this.isHolding || this.isRecording) {
+                this.handlePressEnd();
             }
-            
-            setupEventListeners() {
-                this.recordBtn.addEventListener('click', () => this.toggleRecording());
-                this.confirmBtn.addEventListener('click', () => this.confirmOrder());
-                this.retryBtn.addEventListener('click', () => this.resetMatch());
-                this.cancelBtn.addEventListener('click', () => this.resetMatch());
-                
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    this.showError('Your browser does not support audio recording.');
-                    this.recordBtn.disabled = true;
-                }
+        });
+        
+        // Touch events
+        this.recordBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            console.log('🟢 touchstart');
+            this.handlePressStart();
+        });
+        
+        this.recordBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            console.log('🔴 touchend');
+            this.handlePressEnd();
+        });
+        
+        this.recordBtn.addEventListener('touchcancel', (e) => {
+            console.log('🚫 touchcancel');
+            if (this.isHolding || this.isRecording) {
+                this.handlePressEnd();
             }
-            
-            async toggleRecording() {
-                if (this.isRecording) {
-                    this.stopRecording();
-                } else {
-                    await this.startRecording();
-                }
-            }
-            
-            async startRecording() {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ 
-                        audio: { channelCount: 1, sampleRate: 16000 }
-                    });
-                    
-                    this.mediaRecorder = new MediaRecorder(stream, {
-                        mimeType: 'audio/webm'
-                    });
-                    
-                    this.audioChunks = [];
-                    
-                    this.mediaRecorder.addEventListener('dataavailable', (event) => {
-                        this.audioChunks.push(event.data);
-                    });
-                    
-                    this.mediaRecorder.addEventListener('stop', () => {
-                        this.handleRecordingStop();
-                    });
-                    
-                    this.mediaRecorder.start();
-                    this.isRecording = true;
-                    
-                    this.recordBtn.classList.add('recording');
-                    this.recordBtn.querySelector('.icon').textContent = '⏹️';
-                    this.recordBtn.querySelector('.status').textContent = 'توقف';
-                    this.statusText.textContent = '🔴 لطفا سفارش خود را بگویید...';
-                    this.statusText.style.color = '#dc3545';
-                    this.hideError();
-                    
-                } catch (error) {
-                    console.error('Error accessing microphone:', error);
-                    this.showError('Unable to access microphone. Please check permissions.');
-                }
-            }
-            
-            stopRecording() {
-                if (this.mediaRecorder && this.isRecording) {
-                    this.mediaRecorder.stop();
-                    this.isRecording = false;
-                    this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
-                    
-                    this.recordBtn.classList.remove('recording');
-                    this.recordBtn.querySelector('.icon').textContent = '🎤';
-                    this.recordBtn.querySelector('.status').textContent = 'شروع';
-                    this.statusText.textContent = '⏳ در حال پردازش...';
-                    this.statusText.style.color = '#666';
-                }
-            }
-            
-            async handleRecordingStop() {
-                try {
-                    const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
-                    const wavBlob = await this.convertToWav(audioBlob);
-                    
-                    const reader = new FileReader();
-                    reader.onload = async (event) => {
-                        const base64Audio = event.target.result;
-                        
-                        try {
-                            const response = await fetch('/upload_audio', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ audio_data: base64Audio })
-                            });
-                            
-                            const data = await response.json();
-                            
-                            if (data.success) {
-                                this.displayTranscription(data.transcription, data);
-                            } else {
-                                this.showError(data.error || 'Error processing audio');
-                            }
-                        } catch (error) {
-                            console.error('Error uploading audio:', error);
-                            this.showError('Error connecting to server');
-                        }
-                    };
-                    reader.readAsDataURL(wavBlob);
-                    
-                } catch (error) {
-                    console.error('Error processing audio:', error);
-                    this.showError('Error processing audio file');
-                }
-            }
-            
-            async convertToWav(webmBlob) {
-                try {
-                    const arrayBuffer = await webmBlob.arrayBuffer();
-                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                    return this.encodeWav(audioBuffer);
-                } catch (error) {
-                    console.error('Error converting to WAV:', error);
-                    return webmBlob;
-                }
-            }
-            
-            encodeWav(audioBuffer) {
-                const numChannels = audioBuffer.numberOfChannels;
-                const sampleRate = audioBuffer.sampleRate;
-                const bitDepth = 16;
-                
-                const samples = audioBuffer.getChannelData(0);
-                const dataLength = samples.length * (bitDepth / 8);
-                const buffer = new ArrayBuffer(44 + dataLength);
-                const view = new DataView(buffer);
-                
-                this.writeString(view, 0, 'RIFF');
-                view.setUint32(4, 36 + dataLength, true);
-                this.writeString(view, 8, 'WAVE');
-                this.writeString(view, 12, 'fmt ');
-                view.setUint32(16, 16, true);
-                view.setUint16(20, 1, true);
-                view.setUint16(22, numChannels, true);
-                view.setUint32(24, sampleRate, true);
-                view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
-                view.setUint16(32, numChannels * (bitDepth / 8), true);
-                view.setUint16(34, bitDepth, true);
-                this.writeString(view, 36, 'data');
-                view.setUint32(40, dataLength, true);
-                
-                let offset = 44;
-                for (let i = 0; i < samples.length; i++) {
-                    const sample = Math.max(-1, Math.min(1, samples[i]));
-                    const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
-                    view.setInt16(offset, intSample, true);
-                    offset += 2;
-                }
-                
-                return new Blob([buffer], { type: 'audio/wav' });
-            }
-            
-            writeString(view, offset, string) {
-                for (let i = 0; i < string.length; i++) {
-                    view.setUint8(offset + i, string.charCodeAt(i));
-                }
-            }
-            
-            displayTranscription(text, data) {
-                this.transcriptionBox.textContent = text;
-                this.transcriptionBox.classList.remove('placeholder');
-                
-                if (data.has_match && data.matches.length > 0) {
-                    this.currentMatches = data.matches;
-                    this.currentQuantity = data.quantity || 1;
-                    this.isAmbiguous = data.ambiguous;
-                    
-                    if (data.ambiguous) {
-                        this.showDisambiguation(data.matches);
-                    } else {
-                        const match = data.matches[0];
-                        this.selectedItemId = match.item.id;
-                        
-                        this.matchResult.className = 'match-result success';
-                        this.matchResult.innerHTML = `
-                            <strong>✅ پیدا شد!</strong><br>
-                            مورد: <strong>${match.item.name}</strong><br>
-                            قیمت: ﷼${match.item.price.toLocaleString()}<br>
-                            تعداد: ${this.currentQuantity}<br>
-                            اطمینان: ${Math.round(match.score)}%
-                        `;
-                        // this.matchResult.style.display = 'block';
-                        // this.disambiguationContainer.innerHTML = '';
-                        // this.matchActions.className = 'match-actions show';
-                        // 
-                        // this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
-                        // this.statusText.style.color = '#28a745';
-
-                        this.confirmOrder();
-                    }
-                } else {
-                    this.matchResult.className = 'match-result error';
-                    this.matchResult.innerHTML = `
-                        <strong>❌ پیدا نشد</strong><br>
-                        لطفا با وضوح بیشتری صحبت کنید.
-                        ${data.confidence > 0 ? `<br>بهترین تطابق: ${Math.round(data.confidence)}%` : ''}
-                    `;
-                    this.matchResult.style.display = 'block';
-                    this.disambiguationContainer.innerHTML = '';
-                    this.matchActions.className = 'match-actions show';
-                    this.matchActions.querySelectorAll('button').forEach(btn => {
-                        if (btn.id !== 'retryBtn') btn.style.display = 'none';
-                    });
-                    
-                    this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتحان نمایید';
-                    this.statusText.style.color = '#dc3545';
-                }
-            }
-            
-            showDisambiguation(matches) {
-                this.matchResult.className = 'match-result warning';
-                this.matchResult.innerHTML = `
-                    <strong>🤔 بیش از یک مورد پیدا شد!</strong><br>
-                    لطفا یکی را انتخاب کنید:
-                `;
-                this.matchResult.style.display = 'block';
-                
-                let html = '<div class="disambiguation-options">';
-                matches.forEach((match) => {
-                    const item = match.item;
-                    const isAvailable = item.available !== false;
-                    html += `
-                        <div class="disambiguation-option" onclick="voiceOrder.selectDisambiguation(${item.id})" 
-                             style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
-                            
-                            <div class="option-name">${item.name}</div>
-                            <div class="option-price">﷼${item.price.toLocaleString()}</div>
-                            <div class="option-confidence">تطابق: ${Math.round(match.score)}%</div>
-                            ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ عدم موجودی</div>' : ''}
-                        </div>
-                    `;
-                });
-                html += '</div>';
-                
-                this.disambiguationContainer.innerHTML = html;
-                this.matchActions.className = 'match-actions show';
-                this.confirmBtn.style.display = 'none';
-                
-                this.statusText.textContent = '🤔 لطفا یکی از موارد را انتخاب نمایید';
-                this.statusText.style.color = '#856404';
-            }
-            
-            selectDisambiguation(itemId) { console.log("entered the function");
-                const match = this.currentMatches.find(m => m.item.id == itemId);
-                if (!match) console.log("no id");
-                
-                if (match.item.available === false) {
-                    this.showError('این مورد فعلا ناموجود میباشد');
-                    return;
-                }
-                this.selectedItemId = itemId;                
-                this.matchResult.className = 'match-result success';
-                this.matchResult.innerHTML = `
-                    <strong>✅ انتخاب شد: ${match.item.name}</strong><br>
-                    قیمت: ﷼${match.item.price.toLocaleString()}<br>
-                    تعداد: ${this.currentQuantity}
-                `;
-                
-                this.confirmBtn.style.display = '';
-                this.disambiguationContainer.innerHTML = '';
-                
-                this.statusText.textContent = '✅ برای اضافه کردن به سبد تایید کنید.';
-                this.statusText.style.color = '#28a745';
-            }
-            
-            async confirmOrder() {
-                playNotification();
-
-                if (!this.selectedItemId) {
-                    this.showError('ابتدا یک مورد را انتخاب نمایید');
-                    return;
-                }
-                
-                try {
-                    const response = await fetch('/add_to_cart', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            item_id: this.selectedItemId,
-                            quantity: this.currentQuantity
-                        })
-                    });
-                    
-                    const data = await response.json();
-                    
-                    if (data.success) {
-                        const item = this.currentMatches.find(m => m.item.id == this.selectedItemId);
-                        this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
-                        this.loadCartCount();
-                        this.resetMatch();
-                    } else {
-                        this.showError(data.error || 'خطا در افزودن به سبد');
-                    }
-                } catch (error) {
-                    console.error('Error adding to cart:', error);
-                    this.showError('خطا در افزودن به سبد');
-                }
-            }
-            
-            resetMatch() {
-                this.currentMatches = [];
-                this.currentQuantity = 1;
-                this.selectedItemId = null;
-                this.isAmbiguous = false;
-                this.matchResult.style.display = 'none';
-                this.matchResult.className = 'match-result';
-                this.matchActions.className = 'match-actions';
-                this.disambiguationContainer.innerHTML = '';
-                this.confirmBtn.style.display = '';
-                this.matchActions.querySelectorAll('button').forEach(btn => {
-                    btn.style.display = '';
-                });
-                this.transcriptionBox.textContent = 'جستجوی شما اینجا ظاهر خواهد شد';
-                this.transcriptionBox.classList.add('placeholder');
-                this.statusText.textContent = 'برای شروع روی میکروفون کلیک کنید';
-                this.statusText.style.color = '#666';
-                this.hideError();
-            }
-            
-            async loadCartCount() {
-                try {
-                    const response = await fetch('/get_cart');
-                    const data = await response.json();
-                    const count = data.cart.reduce((sum, item) => sum + item.quantity, 0);
-                    this.cartBadge.textContent = count;
-                    this.cartBadge.style.display = count > 0 ? 'inline' : 'none';
-                } catch (error) {
-                    console.error('Error loading cart count:', error);
-                }
-            }
-            
-            showError(message) {
-                this.errorDiv.textContent = message;
-                this.errorDiv.style.display = 'block';
-                setTimeout(() => {
-                    this.errorDiv.style.display = 'none';
-                }, 5000);
-            }
-            
-            hideError() {
-                this.errorDiv.style.display = 'none';
-            }
-            
-            showSuccess(message) {
-                this.statusText.textContent = message;
-                this.statusText.style.color = '#28a745';
-                setTimeout(() => {
-                    this.statusText.textContent = 'برای شروع روی میکروفون کلیک کنید';
-                    this.statusText.style.color = '#666';
-                }, 3000);
-            }
+        });
+        
+        // Confirm, retry, cancel buttons
+        this.confirmBtn.addEventListener('click', () => this.confirmOrder());
+        this.retryBtn.addEventListener('click', () => this.resetMatch());
+        this.cancelBtn.addEventListener('click', () => this.resetMatch());
+        
+        // Prevent context menu on long press
+        this.recordBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+        
+        // Check browser support
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            this.showError('مرورگر شما از ضبط صدا پشتیبانی نمی‌کند.');
+            this.recordBtn.disabled = true;
+            this.recordBtn.style.opacity = '0.5';
+            this.recordBtn.style.cursor = 'not-allowed';
         }
         
-        // Initialize
-        let voiceOrder;
-        document.addEventListener('DOMContentLoaded', () => {
-            voiceOrder = new VoiceOrdering();
+        console.log('✅ VoiceOrdering initialized');
+    }
+    
+    // ========== PRESS HANDLERS ==========
+    handlePressStart() {
+        console.log('📞 handlePressStart - isHolding:', this.isHolding, 'isRecording:', this.isRecording);
+        
+        if (this.isHolding || this.isRecording) {
+            console.log('⏭️ Already holding or recording');
+            return;
+        }
+        
+        console.log('✅ Starting hold');
+        this.isHolding = true;
+        
+        // Update UI
+        this.recordBtn.classList.add('pressed');
+        this.recordBtn.querySelector('.icon').textContent = '🎤';
+        this.recordBtn.querySelector('.status').textContent = 'گوش دادن...';
+        this.statusText.textContent = '🎤 در حال ضبط... رها کنید';
+        this.statusText.style.color = '#4facfe';
+        this.hideError();
+        
+        // Start recording immediately
+        this.startRecording();
+    }
+    
+    handlePressEnd() {
+        console.log('📞 handlePressEnd - isHolding:', this.isHolding, 'isRecording:', this.isRecording);
+        
+        // If recording is active, stop it
+        if (this.isRecording) {
+            console.log('🛑 Stopping recording');
+            this.stopRecording();
+            return;
+        }
+        
+        // If holding but not recording (error case)
+        if (this.isHolding) {
+            console.log('⚠️ Holding but not recording - resetting');
+            this.isHolding = false;
+            this.recordBtn.classList.remove('pressed');
+            this.recordBtn.querySelector('.icon').textContent = '🎤';
+            this.recordBtn.querySelector('.status').textContent = 'نگه دارید';
+            this.statusText.textContent = 'برای ضبط نگه دارید...';
+            this.statusText.style.color = '#666';
+        }
+    }
+    
+    // ========== RECORDING CONTROL ==========
+    async startRecording() {
+        console.log('🎙️ startRecording called');
+        
+        if (this.isRecording) {
+            console.log('⏭️ Already recording');
+            return;
+        }
+        
+        try {
+            console.log('🎙️ Requesting microphone...');
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                audio: { channelCount: 1, sampleRate: 16000 }
+            });
+            console.log('✅ Microphone acquired');
+            
+            this.mediaRecorder = new MediaRecorder(stream, {
+                mimeType: 'audio/webm'
+            });
+            
+            this.audioChunks = [];
+            
+            this.mediaRecorder.addEventListener('dataavailable', (event) => {
+                if (event.data.size > 0) {
+                    this.audioChunks.push(event.data);
+                }
+            });
+            
+            this.mediaRecorder.addEventListener('stop', () => {
+                console.log('🛑 MediaRecorder stopped, chunks:', this.audioChunks.length);
+                this.isRecording = false;
+                this.isHolding = false;
+                this.recordBtn.classList.remove('recording', 'pressed');
+                this.handleRecordingStop();
+            });
+            
+            this.mediaRecorder.start(1000);
+            this.isRecording = true;
+            console.log('✅ Recording started');
+            
+            // Update UI
+            this.recordBtn.classList.add('recording');
+            this.recordBtn.querySelector('.icon').textContent = '⏹️';
+            this.recordBtn.querySelector('.status').textContent = 'رها کنید';
+            this.statusText.textContent = '🔴 در حال ضبط...';
+            this.statusText.style.color = '#dc3545';
+            
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(50);
+            }
+            
+        } catch (error) {
+            console.error('❌ Error accessing microphone:', error);
+            this.showError('دسترسی به میکروفون ممکن نیست. لطفا مجوز را بررسی کنید.');
+            this.isHolding = false;
+            this.isRecording = false;
+            this.recordBtn.classList.remove('pressed', 'recording');
+            this.recordBtn.querySelector('.icon').textContent = '🎤';
+            this.recordBtn.querySelector('.status').textContent = 'نگه دارید';
+            this.statusText.textContent = 'برای ضبط نگه دارید...';
+            this.statusText.style.color = '#666';
+        }
+    }
+    
+    stopRecording() {
+        console.log('🛑 stopRecording called');
+        
+        if (!this.mediaRecorder || !this.isRecording) {
+            console.log('⚠️ No recorder to stop');
+            return;
+        }
+        
+        try {
+            console.log('🛑 Stopping MediaRecorder...');
+            this.mediaRecorder.stop();
+            // isRecording will be set to false in the 'stop' event listener
+            
+            // Stop all tracks
+            this.mediaRecorder.stream.getTracks().forEach(track => {
+                track.stop();
+                console.log('🎤 Track stopped:', track.kind);
+            });
+            
+            // Update UI
+            this.recordBtn.classList.remove('recording', 'pressed');
+            this.recordBtn.querySelector('.icon').textContent = '🎤';
+            this.recordBtn.querySelector('.status').textContent = 'نگه دارید';
+            this.statusText.textContent = '⏳ در حال پردازش...';
+            this.statusText.style.color = '#666';
+            
+            // Haptic feedback
+            if (navigator.vibrate) {
+                navigator.vibrate(30);
+            }
+            
+        } catch (error) {
+            console.error('❌ Error stopping recording:', error);
+            this.isRecording = false;
+            this.isHolding = false;
+            this.recordBtn.classList.remove('recording', 'pressed');
+        }
+    }
+    
+    // ========== HANDLE RECORDING STOP ==========
+    async handleRecordingStop() {
+        console.log('📞 handleRecordingStop - chunks:', this.audioChunks.length);
+        
+        if (this.audioChunks.length === 0) {
+            console.log('⚠️ No audio chunks');
+            this.showError('صدایی ضبط نشد. لطفا دوباره امتحان کنید.');
+            this.resetUI();
+            return;
+        }
+        
+        try {
+            console.log('📦 Creating audio blob...');
+            const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
+            console.log('📦 Audio blob size:', audioBlob.size, 'bytes');
+            
+            if (audioBlob.size < 1000) {
+                console.log('⚠️ Audio too short');
+                this.showError('ضبط خیلی کوتاه بود. لطفا دوباره امتحان کنید.');
+                this.resetUI();
+                return;
+            }
+            
+            console.log('🔄 Converting to WAV...');
+            const wavBlob = await this.convertToWav(audioBlob);
+            console.log('🔄 WAV size:', wavBlob.size, 'bytes');
+            
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                const base64Audio = event.target.result;
+                console.log('📤 Sending to server...');
+                
+                try {
+                    const response = await fetch('/upload_audio', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ audio_data: base64Audio })
+                    });
+                    
+                    console.log('📥 Server response:', response.status);
+                    const data = await response.json();
+                    console.log('📥 Server data:', data);
+                    
+                    if (data.success) {
+                        console.log('✅ Transcription successful');
+                        this.displayTranscription(data.transcription, data);
+                    } else {
+                        console.error('❌ Server error:', data.error);
+                        this.showError(data.error || 'خطا در پردازش صدا');
+                    }
+                } catch (error) {
+                    console.error('❌ Upload error:', error);
+                    this.showError('خطا در ارتباط با سرور');
+                }
+            };
+            reader.readAsDataURL(wavBlob);
+            
+        } catch (error) {
+            console.error('❌ Error processing audio:', error);
+            this.showError('خطا در پردازش فایل صوتی');
+            this.resetUI();
+        }
+    }
+    
+    resetUI() {
+        console.log('🔄 Resetting UI');
+        this.recordBtn.classList.remove('recording', 'pressed');
+        this.recordBtn.querySelector('.icon').textContent = '🎤';
+        this.recordBtn.querySelector('.status').textContent = 'نگه دارید';
+        this.statusText.textContent = 'برای ضبط نگه دارید...';
+        this.statusText.style.color = '#666';
+        this.isRecording = false;
+        this.isHolding = false;
+        this.audioChunks = [];
+    }
+    
+    // ========== CONVERT TO WAV ==========
+    async convertToWav(webmBlob) {
+        try {
+            const arrayBuffer = await webmBlob.arrayBuffer();
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            return this.encodeWav(audioBuffer);
+        } catch (error) {
+            console.error('❌ Error converting to WAV:', error);
+            return webmBlob;
+        }
+    }
+    
+    encodeWav(audioBuffer) {
+        const numChannels = audioBuffer.numberOfChannels;
+        const sampleRate = audioBuffer.sampleRate;
+        const bitDepth = 16;
+        
+        const samples = audioBuffer.getChannelData(0);
+        const dataLength = samples.length * (bitDepth / 8);
+        const buffer = new ArrayBuffer(44 + dataLength);
+        const view = new DataView(buffer);
+        
+        this.writeString(view, 0, 'RIFF');
+        view.setUint32(4, 36 + dataLength, true);
+        this.writeString(view, 8, 'WAVE');
+        this.writeString(view, 12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numChannels, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+        view.setUint16(32, numChannels * (bitDepth / 8), true);
+        view.setUint16(34, bitDepth, true);
+        this.writeString(view, 36, 'data');
+        view.setUint32(40, dataLength, true);
+        
+        let offset = 44;
+        for (let i = 0; i < samples.length; i++) {
+            const sample = Math.max(-1, Math.min(1, samples[i]));
+            const intSample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+            view.setInt16(offset, intSample, true);
+            offset += 2;
+        }
+        
+        return new Blob([buffer], { type: 'audio/wav' });
+    }
+    
+    writeString(view, offset, string) {
+        for (let i = 0; i < string.length; i++) {
+            view.setUint8(offset + i, string.charCodeAt(i));
+        }
+    }
+    
+    // ========== DISPLAY TRANSCRIPTION ==========
+    displayTranscription(text, data) {
+        console.log('📝 displayTranscription:', text);
+        this.transcriptionBox.textContent = text;
+        this.transcriptionBox.classList.remove('placeholder');
+        
+        if (data.has_match && data.matches && data.matches.length > 0) {
+            this.currentMatches = data.matches;
+            this.currentQuantity = data.quantity || 1;
+            this.isAmbiguous = data.ambiguous;
+            
+            if (data.ambiguous) {
+                // Show disambiguation
+                this.showDisambiguation(data.matches);
+            } else {
+                // Single match - auto confirm
+                const match = data.matches[0];
+                this.selectedItemId = match.item.id;
+                
+                this.matchResult.className = 'match-result success';
+                this.matchResult.innerHTML = `
+                    <strong>✅ پیدا شد!</strong><br>
+                    مورد: <strong>${match.item.name}</strong><br>
+                    قیمت: ﷼${match.item.price.toLocaleString()}<br>
+                    تعداد: ${this.currentQuantity}<br>
+                    اطمینان: ${Math.round(match.score)}%
+                `;
+                
+                // Auto-add to cart
+                this.confirmOrder();
+            }
+        } else {
+            // No match
+            this.matchResult.className = 'match-result error';
+            this.matchResult.innerHTML = `
+                <strong>❌ پیدا نشد</strong><br>
+                لطفا با وضوح بیشتری صحبت کنید.
+                ${data.confidence > 0 ? `<br>بهترین تطابق: ${Math.round(data.confidence)}%` : ''}
+            `;
+            this.matchResult.style.display = 'block';
+            this.disambiguationContainer.innerHTML = '';
+            this.matchActions.className = 'match-actions show';
+            this.matchActions.querySelectorAll('button').forEach(btn => {
+                if (btn.id !== 'retryBtn') btn.style.display = 'none';
+            });
+            
+            this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتحان نمایید';
+            this.statusText.style.color = '#dc3545';
+        }
+    }
+    
+    // ========== DISAMBIGUATION ==========
+    showDisambiguation(matches) {
+                if (typeof playNotification === 'function') {
+            playNotification('err');
+        }
+        this.matchResult.className = 'match-result warning';
+        this.matchResult.innerHTML = `
+            <strong>🤔 بیش از یک مورد پیدا شد!</strong><br>
+            لطفا یکی را انتخاب کنید:
+        `;
+        this.matchResult.style.display = 'block';
+        
+        let html = '<div class="disambiguation-options">';
+        matches.forEach((match) => {
+            const item = match.item;
+            const isAvailable = item.available !== false;
+            html += `
+                <div class="disambiguation-option" onclick="window.voiceOrder.selectDisambiguation(${item.id})" 
+                     style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
+                    <div class="option-name">${item.name}</div>
+                    <div class="option-price">﷼${item.price.toLocaleString()}</div>
+                    <div class="option-confidence">تطابق: ${Math.round(match.score)}%</div>
+                    ${!isAvailable ? '<div style="color: #dc3545; font-size: 12px;">❌ عدم موجودی</div>' : ''}
+                </div>
+            `;
         });
+        html += '</div>';
+        
+        this.disambiguationContainer.innerHTML = html;
+        this.matchActions.className = 'match-actions show';
+        this.confirmBtn.style.display = 'none';
+        
+        this.statusText.textContent = '🤔 لطفا یکی از موارد را انتخاب نمایید';
+        this.statusText.style.color = '#856404';
+    }
+    
+    selectDisambiguation(itemId) {
+        console.log('📞 selectDisambiguation - itemId:', itemId);
+        const match = this.currentMatches.find(m => m.item.id == itemId);
+        if (!match) {
+            console.error('❌ Match not found');
+            return;
+        }
+        
+        if (match.item.available === false) {
+            this.showError('این مورد فعلا ناموجود میباشد');
+            return;
+        }
+        
+        this.selectedItemId = itemId;
+        
+        this.matchResult.className = 'match-result success';
+        this.matchResult.innerHTML = `
+            <strong>✅ انتخاب شد: ${match.item.name}</strong><br>
+            قیمت: ﷼${match.item.price.toLocaleString()}<br>
+            تعداد: ${this.currentQuantity}
+        `;
+        
+        this.confirmBtn.style.display = '';
+        this.disambiguationContainer.innerHTML = '';
+        
+        this.statusText.textContent = '✅ برای اضافه کردن به سبد تایید کنید.';
+        this.statusText.style.color = '#28a745';
+    }
+    
+    // ========== CONFIRM ORDER ==========
+    async confirmOrder() {
+        console.log('📞 confirmOrder - selectedItemId:', this.selectedItemId);
+        
+        // Play notification if available
+        if (typeof playNotification === 'function') {
+            playNotification();
+        }
+        
+        if (!this.selectedItemId) {
+            this.showError('ابتدا یک مورد را انتخاب نمایید');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/add_to_cart', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    item_id: this.selectedItemId,
+                    quantity: this.currentQuantity
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                const item = this.currentMatches.find(m => m.item.id == this.selectedItemId);
+                this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
+                this.loadCartCount();
+                this.resetMatch();
+            } else {
+                this.showError(data.error || 'خطا در افزودن به سبد');
+            }
+        } catch (error) {
+            console.error('❌ Error adding to cart:', error);
+            this.showError('خطا در افزودن به سبد');
+        }
+    }
+    
+    // ========== RESET MATCH ==========
+    resetMatch() {
+        console.log('🔄 resetMatch');
+        this.currentMatches = [];
+        this.currentQuantity = 1;
+        this.selectedItemId = null;
+        this.isAmbiguous = false;
+        
+        this.matchResult.style.display = 'none';
+        this.matchResult.className = 'match-result';
+        this.matchActions.className = 'match-actions';
+        this.disambiguationContainer.innerHTML = '';
+        this.confirmBtn.style.display = '';
+        this.matchActions.querySelectorAll('button').forEach(btn => {
+            btn.style.display = '';
+        });
+        this.transcriptionBox.textContent = 'جستجوی شما اینجا ظاهر خواهد شد';
+        this.transcriptionBox.classList.add('placeholder');
+        this.statusText.textContent = 'برای ضبط نگه دارید...';
+        this.statusText.style.color = '#666';
+        this.hideError();
+    }
+    
+    // ========== CART ==========
+    async loadCartCount() {
+        try {
+            const response = await fetch('/get_cart');
+            const data = await response.json();
+            const count = data.cart.reduce((sum, item) => sum + item.quantity, 0);
+            this.cartBadge.textContent = count;
+            this.cartBadge.style.display = count > 0 ? 'inline' : 'none';
+        } catch (error) {
+            console.error('❌ Error loading cart count:', error);
+        }
+    }
+    
+    // ========== UI HELPERS ==========
+    showError(message) {
+        console.error('❌ Error:', message);
+        this.errorDiv.textContent = message;
+        this.errorDiv.style.display = 'block';
+        setTimeout(() => {
+            this.errorDiv.style.display = 'none';
+        }, 5000);
+    }
+    
+    hideError() {
+        this.errorDiv.style.display = 'none';
+    }
+    
+    showSuccess(message) {
+        console.log('✅ Success:', message);
+        this.statusText.textContent = message;
+        this.statusText.style.color = '#28a745';
+        setTimeout(() => {
+            this.statusText.textContent = 'برای ضبط نگه دارید...';
+            this.statusText.style.color = '#666';
+        }, 3000);
+    }
+}
+
+// ========== INITIALIZATION ==========
+let voiceOrder;
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('🚀 Initializing VoiceOrdering...');
+    voiceOrder = new VoiceOrdering();
+    window.voiceOrder = voiceOrder;
+    console.log('✅ VoiceOrdering ready');
+});    
+        // Initialize
+        // let voiceOrder;
+        // document.addEventListener('DOMContentLoaded', () => {
+        //     voiceOrder = new VoiceOrdering();
+        // });
 // Table Selector with collapse/expand
 class TableSelector {
     constructor(tables, selectedTableId=null) {
@@ -1403,9 +1620,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
-function playNotification() {
-  const audio = new Audio('/static/beep-07a.mp3');
+function playNotification(mode="ok") {
+    let pth = null;
+  if(mode==="ok"){pth='/static/beep-07a.mp3'}
+  else{pth='static/error.mp3'}
+
+  const audio = new Audio(pth);
+
   audio.play().catch(err => console.error('Could not play sound:', err));
+  
 }
     </script>
 </body>

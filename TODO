@@ -7,6 +7,11 @@
 7. send orders to restaurant ✅
 8. add a select table combo to the index ✅
 8/1. find out what each table status means and adjust accordingly ✅
+- switch to a hold-and-release voice button behavior ✅
+- add beep and add immediately ✅
+- beep when order is ambiguous ✅
+- handle multiple orders in a single audio input
+
 9. find out how waiter is assigned to your oredr --> not registered in this approach...change code?
 9. get all required data from the attempt to fetch '/' route
     
