@@ -258,6 +258,7 @@ def list_v1_restaurant_tables(base_url,restaurant_id):
             response["result"][pos]["id"] = int(row['id'])
             response["result"][pos]["name"] = f"میز شماره {row['id']}"
             response["result"][pos]["status"] = 'occupied' if row['status']=='1' else 'available'
+            # response["result"][pos]["status"] = 'available'
     return response
 
 

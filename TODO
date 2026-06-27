@@ -11,6 +11,7 @@
 - add beep and add immediately ✅
 - beep when order is ambiguous ✅
 - handle multiple orders in a single audio input
+- improve error handling
 
 9. find out how waiter is assigned to your oredr --> not registered in this approach...change code?
 9. get all required data from the attempt to fetch '/' route

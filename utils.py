@@ -110,3 +110,28 @@ def update_json(jsonName,key, newValue):
     cnfdic[key]= newValue
     cnf = open(jsonName,"w")
     cnf.write(json.dumps(cnfdic,indent=2))
+
+def read_env_file(filepath=".env"):
+    """
+    Reads a .env file and returns a dictionary of key-value pairs.
+
+    :param filepath: Path to the .env file (default: ".env")
+    :return: dict containing environment variables
+    """
+    env_vars = {}
+    try:
+        with open(filepath, "r") as file:
+            for line in file:
+                line = line.strip()
+                # Skip comments and empty lines
+                if not line or line.startswith("#"):
+                    continue
+                # Split only on the first '='
+                if "=" in line:
+                    key, value = line.split("=", 1)
+                    key = key.strip()
+                    value = value.strip().strip('"').strip("'")  # remove quotes
+                    env_vars[key] = value
+    except FileNotFoundError:
+        print(f"⚠️ File '{filepath}' not found.")
+    return env_vars

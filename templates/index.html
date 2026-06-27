@@ -490,14 +490,14 @@
     }
     
     .table-item.occupied {
-        border-color: #dc3545;
+        border-color: #ffc107;
         background: #fff5f5;
-        cursor: not-allowed;
-        opacity: 0.6;
+        /* cursor: not-allowed; */
+        /* opacity: 0.6; */
     }
     
     .table-item.occupied .table-status-badge {
-        background: #dc3545;
+        background: #ffc107;
         color: white;
     }
     
@@ -710,7 +710,7 @@
                             <span class="table-number">{{ table.name }}</span>
                             <span class="table-status-badge">
                                 {% if table.status == 'available' %}✅ موجود
-                                {% elif table.status == 'occupied' %}❌ اشغال
+                                {% elif table.status == 'occupied' %}⚠️ اشغال
                                 {% elif table.status == 'reserved' %}🔒 رزرو
                                 {% else %}⏳ نامشخص
                                 {% endif %}
@@ -761,7 +761,7 @@
                     <div class="menu-item">
                         <div class="name">{{ item.name }}</div>
                         <div class="price">{{ item.price|format_price }}﷼</div>
-                        {% if not item.available %}
+                        {% if not item.available and not item.occupied %}
                         <div class="unavailable">❌ ناموجود</div>
                         {% endif %}
                     </div>
@@ -1213,7 +1213,7 @@ class VoiceOrdering {
             const isAvailable = item.available !== false;
             html += `
                 <div class="disambiguation-option" onclick="window.voiceOrder.selectDisambiguation(${item.id})" 
-                     style="${!isAvailable ? 'opacity: 0.5; cursor: not-allowed;' : ''}">
+                     
                     <div class="option-name">${item.name}</div>
                     <div class="option-price">﷼${item.price.toLocaleString()}</div>
                     <div class="option-confidence">تطابق: ${Math.round(match.score)}%</div>
@@ -1374,13 +1374,13 @@ document.addEventListener('DOMContentLoaded', () => {
         // document.addEventListener('DOMContentLoaded', () => {
         //     voiceOrder = new VoiceOrdering();
         // });
-// Table Selector with collapse/expand
 class TableSelector {
     constructor(tables, selectedTableId=null) {
         this.selectedTableId = selectedTableId;
         this.tables = tables;
         this.confirmedTableId = null;
         this.isCollapsed = false;
+        this.onTableConfirmedCallback = null; // Use a different name to avoid confusion
         
         this.tableGrid = document.getElementById('tableGrid');
         this.tableStatusText = document.getElementById('tableStatusText');
@@ -1399,7 +1399,7 @@ class TableSelector {
         this.setupEventListeners();
         this.updateUI();
 
-        if (this.selectedTableId>0) {
+        if (this.selectedTableId) {
             this.restoreSelectedTable(this.selectedTableId);
         }
     }
@@ -1408,24 +1408,21 @@ class TableSelector {
         const table = this.tables.find(t => t.id === tableId);
         if (!table) return;
         
-        // Check if table is still available
-        if (table.status !== 'available') {
-            // Table is no longer available, clear it
+        if (table.status !== 'available' && table.status !== 'occupied') {
             this.clearSelection();
             this.sendClearToServer();
             return;
         }
         this.selectTable(tableId);
     }
+
     setupEventListeners() {
-        // Toggle collapse/expand
         this.tableToggleBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             this.toggleCollapse();
         });
         
         this.tableHeader.addEventListener('click', (e) => {
-            // Don't toggle if clicking on buttons
             if (e.target.closest('.table-toggle-btn') || 
                 e.target.closest('.table-confirm-btn') || 
                 e.target.closest('.table-clear-btn')) {
@@ -1437,7 +1434,6 @@ class TableSelector {
         this.confirmBtn.addEventListener('click', () => this.confirmTable());
         this.clearBtn.addEventListener('click', () => this.clearSelection());
         
-        // Event delegation for table items
         this.tableGrid.addEventListener('click', (e) => {
             const tableItem = e.target.closest('.table-item');
             if (!tableItem) return;
@@ -1454,8 +1450,6 @@ class TableSelector {
         this.tableContent.classList.toggle('collapsed', this.isCollapsed);
         const icon = this.tableToggleBtn.querySelector('.toggle-icon');
         icon.classList.toggle('collapsed', this.isCollapsed);
-        
-        // Update button tooltip
         this.tableToggleBtn.title = this.isCollapsed ? 'باز کردن' : 'بستن';
     }
     
@@ -1467,7 +1461,6 @@ class TableSelector {
             return;
         }
         
-        // Check if table is available
         if (table.status !== 'available') {
             this.showStatus(`❌ ${table.name} در دسترس نیست`, 'error');
             return;
@@ -1477,13 +1470,13 @@ class TableSelector {
         this.updateUI();
         this.showStatus(`✅ ${table.name} انتخاب شد`, 'success');
         
+        // Auto-confirm the table
         this.confirmTable();
-        // Auto-collapse after selection
+        
         if (!this.isCollapsed) {
             this.toggleCollapse();
         }
         
-        // Show confirm button
         this.confirmBtn.classList.add('show');
         this.clearBtn.classList.add('show');
         this.selectedTableDisplay.style.display = 'block';
@@ -1502,19 +1495,18 @@ class TableSelector {
         this.showStatus(`✅ ${table.name} تایید شد`, 'confirmed');
         
         // Disable all table clicks
-        document.querySelectorAll('.table-item').forEach(el => {
-            if (parseInt(el.dataset.tableId) !== this.selectedTableId) {
-                el.style.opacity = '0.4';
-                el.style.cursor = 'not-allowed';
-            }
-        });
+        // document.querySelectorAll('.table-item').forEach(el => {
+        //     if (parseInt(el.dataset.tableId) !== this.selectedTableId) {
+        //         el.style.opacity = '0.4';
+        //         el.style.cursor = 'not-allowed';
+        //     }
+        // });
         
-        // Callback if set
-        if (this.onTableConfirmed) {
-            this.onTableConfirmed(this.confirmedTableId);
+        // Only call callback if it exists and is a function
+        if (this.onTableConfirmedCallback && typeof this.onTableConfirmedCallback === 'function') {
+            this.onTableConfirmedCallback(this.confirmedTableId);
         }
         
-        // Send to server
         console.log(`Table ${this.confirmedTableId} confirmed`);
         this.sendTableToServer(this.confirmedTableId);
     }
@@ -1529,7 +1521,6 @@ class TableSelector {
         this.selectedTableDisplay.style.display = 'none';
         this.showStatus('لطفا یک میز انتخاب کنید', 'info');
         
-        // Re-enable all tables
         document.querySelectorAll('.table-item').forEach(el => {
             el.style.opacity = '';
             el.style.cursor = '';
@@ -1537,7 +1528,6 @@ class TableSelector {
         
         this.updateUI();
         
-        // If collapsed, expand to show tables
         if (this.isCollapsed) {
             this.toggleCollapse();
         }
@@ -1559,7 +1549,6 @@ class TableSelector {
     }
     
     updateUI() {
-        // Update all table items
         document.querySelectorAll('.table-item').forEach(el => {
             const tableId = parseInt(el.dataset.tableId);
             el.classList.remove('selected');
@@ -1568,8 +1557,7 @@ class TableSelector {
                 el.classList.add('selected');
             }
             
-            // Disable unavailable tables
-            if (el.dataset.tableStatus !== 'available') {
+            if (el.dataset.tableStatus !== 'available' && el.dataset.tableStatus !== 'occupied') {
                 el.classList.add('unavailable');
             }
         });
@@ -1594,15 +1582,33 @@ class TableSelector {
         });
     }
     
+    sendClearToServer() {
+        fetch('/clear_table', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Table cleared from session');
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing table:', error);
+        });
+    }
+    
+    // This is the method that sets the callback
     onTableConfirmed(callback) {
-        this.onTableConfirmed = callback;
+        this.onTableConfirmedCallback = callback;
     }
     
     getConfirmedTable() {
         return this.confirmedTableId;
     }
 }
-
 // Initialize
 let tableSelector = null;
 

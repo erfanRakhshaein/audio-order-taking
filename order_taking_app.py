@@ -2,6 +2,7 @@ RESTAURANT_CODE=2
 RESTAURANT_NAME="کافی شاپ"
 WAITER_CODE=70
 WAITER_NAME="آقای سالاری"
+bu = "http://172.16.151.87"
 
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 import os
@@ -15,15 +16,15 @@ from collections import defaultdict
 from w2n import get_numbers
 from time import time
 from requester import list_v1_restaurant_foods, register_cart, list_v1_restaurant_tables
+from utils import read_env_file
 
-
+ENV=read_env_file()
 
 app = Flask(__name__)
 app.secret_key = 'your-secret-key-here'
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 
-# Initialize Vosk model
-model_path = "/home/eniac/RES/vosk-model-fa-0.5"
+model_path = ENV['VOSK_MODEL_PATH']
 if not os.path.exists(model_path):
     print(f"Warning: Model not found at {model_path}")
     model = None
@@ -32,7 +33,6 @@ else:
     print("Vosk model loaded successfully")
 
 MENU = {}
-bu = "http://217.219.71.138:40271" #aban
 res_rsp = list_v1_restaurant_foods(bu,2)
 if res_rsp['success']:
     MENU['foods'] = res_rsp['result']
@@ -48,7 +48,6 @@ TABLES = [
         {"id": 7, "name": "میز ۷", "status": "available"},
         {"id": 8, "name": "میز ۸", "status": "occupied"},
     ]
-bu = "http://127.0.0.1" #aban local
 res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
 if res['success']:
     TABLES=res["result"]
@@ -509,6 +508,6 @@ def select_table():
         return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000 )
+    app.run(debug=True, host='0.0.0.0', port=ENV['PORT'] )
 
     # ,ssl_context=('./172.16.151.87.pem', './172.16.151.87-key.pem')
