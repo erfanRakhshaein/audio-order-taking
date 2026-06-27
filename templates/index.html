@@ -1145,65 +1145,62 @@ class VoiceOrdering {
     }
     
     // ========== DISPLAY TRANSCRIPTION ==========
-    displayTranscription(text, data) {
-        console.log('📝 displayTranscription:', text);
-        this.transcriptionBox.textContent = text;
-        this.transcriptionBox.classList.remove('placeholder');
+async displayTranscription(text, data) {
+    this.transcriptionBox.textContent = text;
+    this.transcriptionBox.classList.remove('placeholder');
+    
+    if (data.has_match && data.matches.length > 0) {
+        this.currentMatches = data.matches;
+        this.currentQuantity = data.quantity || 1;
+        this.isAmbiguous = data.ambiguous;
         
-        if (data.has_match && data.matches && data.matches.length > 0) {
-            this.currentMatches = data.matches;
-            this.currentQuantity = data.quantity || 1;
-            this.isAmbiguous = data.ambiguous;
-            
-            if (data.ambiguous) {
-                // Show disambiguation
-                this.showDisambiguation(data.matches);
-            } else {
-                const matches = data.matches;
-                
-                // ✅ Use for...of instead of forEach
-                for (const match of matches) {
-                    this.selectedItemId = match.item.id;
-                    this.currentQuantity = match.item.qty;
-                    this.matchResult.className = 'match-result success';
-                    this.matchResult.innerHTML = `
-                        <strong>✅ پیدا شد!</strong><br>
-                        مورد: <strong>${match.item.name}</strong><br>
-                        قیمت: ﷼${match.item.price.toLocaleString()}<br>
-                        تعداد: ${match.item.qty}<br>
-                        اطمینان: ${Math.round(match.score)}%
-                    `;
-                    this.matchResult.style.display = 'block';
-                    this.disambiguationContainer.innerHTML = '';
-                    this.matchActions.className = 'match-actions show';
-                    
-                    this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
-                    this.statusText.style.color = '#28a745';
-                    
-                    // ✅ Now await works properly
-                    await this.confirmOrder();
-
-                }
-            }
+        if (data.ambiguous) {
+            this.showDisambiguation(data.matches);
         } else {
-            // No match
-            this.matchResult.className = 'match-result error';
-            this.matchResult.innerHTML = `
-                <strong>❌ پیدا نشد</strong><br>
-                لطفا با وضوح بیشتری صحبت کنید.
-                ${data.confidence > 0 ? `<br>بهترین تطابق: ${Math.round(data.confidence)}%` : ''}
-            `;
-            this.matchResult.style.display = 'block';
-            this.disambiguationContainer.innerHTML = '';
-            this.matchActions.className = 'match-actions show';
-            this.matchActions.querySelectorAll('button').forEach(btn => {
-                if (btn.id !== 'retryBtn') btn.style.display = 'none';
-            });
+            const matches = data.matches;
             
-            this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتحان نمایید';
-            this.statusText.style.color = '#dc3545';
+            // ✅ Use for...of instead of forEach
+            for (const match of matches) {
+                this.selectedItemId = match.item.id;
+                this.currentQuantity = match.item.qty;
+                this.matchResult.className = 'match-result success';
+                this.matchResult.innerHTML = `
+                    <strong>✅ پیدا شد!</strong><br>
+                    مورد: <strong>${match.item.name}</strong><br>
+                    قیمت: ﷼${match.item.price.toLocaleString()}<br>
+                    تعداد: ${match.item.qty}<br>
+                    اطمینان: ${Math.round(match.score)}%
+                `;
+                this.matchResult.style.display = 'block';
+                this.disambiguationContainer.innerHTML = '';
+                this.matchActions.className = 'match-actions show';
+                
+                this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
+                this.statusText.style.color = '#28a745';
+                
+                // ✅ Now await works properly
+                await this.confirmOrder();
+
+            }
         }
+    } else {
+        this.matchResult.className = 'match-result error';
+        this.matchResult.innerHTML = `
+            <strong>❌ پیدا نشد</strong><br>
+            لطفا با وضوح بیشتری صحبت کنید.
+            ${data.confidence > 0 ? `<br>بهترین تطابق: ${Math.round(data.confidence)}%` : ''}
+        `;
+        this.matchResult.style.display = 'block';
+        this.disambiguationContainer.innerHTML = '';
+        this.matchActions.className = 'match-actions show';
+        this.matchActions.querySelectorAll('button').forEach(btn => {
+            if (btn.id !== 'retryBtn') btn.style.display = 'none';
+        });
+        
+        this.statusText.textContent = '❌ هیچ گزینه مشابهی پیدا نشد! لطفا مجدد امتحان نمایید';
+        this.statusText.style.color = '#dc3545';
     }
+}
     
     // ========== DISAMBIGUATION ==========
     showDisambiguation(matches) {
@@ -1298,7 +1295,7 @@ class VoiceOrdering {
             
             if (data.success) {
                 const item = this.currentMatches.find(m => m.item.id == this.selectedItemId);
-                this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
+                // this.showSuccess(`${this.currentQuantity} عدد ${item.item.name} به سبد اضافه شد!`);
                 this.loadCartCount();
                 this.resetMatch();
             } else {
@@ -1471,7 +1468,7 @@ class TableSelector {
             return;
         }
         
-        if (table.status !== 'available') {
+        if (table.status !== 'available' && table.status !== 'occupied') {
             this.showStatus(`❌ ${table.name} در دسترس نیست`, 'error');
             return;
         }

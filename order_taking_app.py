@@ -315,8 +315,8 @@ def upload_audio():
 
 def transcribe_audio_memory(audio_bytes):
     if model is None:
-        # return "Model not available"
-        return "قهوه فرانسه و آب پرتقال"
+        return "Model not available"
+        # return "قهوه فرانسه و آب پرتقال"
     
     try:
         # Step 1: Open WAV
