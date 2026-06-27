@@ -159,7 +159,7 @@ def match_food_items(transcription):
     scored_items.sort(key=lambda x: x[1], reverse=True)
     
     # Filter by threshold (70%)
-    threshold = 70
+    threshold = 85
     good_matches = [(item, score) for item, score in scored_items if score >= threshold]
     
     print(f"\n📊 Good matches (>= {threshold}%): {len(good_matches)}")
@@ -299,7 +299,6 @@ def upload_audio():
                         'qty':quantity
                     }
                     send_mtch.append(cap)
-            print(send_mtch)
             return jsonify({
                 'success': True,
                 'transcription': transcription,

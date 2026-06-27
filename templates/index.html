@@ -1162,7 +1162,7 @@ async displayTranscription(text, data) {
             // ✅ Use for...of instead of forEach
             for (const match of matches) {
                 this.selectedItemId = match.item.id;
-                this.currentQuantity = match.item.qty;
+                this.currentQuantity = match.qty;
                 this.matchResult.className = 'match-result success';
                 this.matchResult.innerHTML = `
                     <strong>✅ پیدا شد!</strong><br>
