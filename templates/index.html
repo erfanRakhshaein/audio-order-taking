@@ -1159,21 +1159,31 @@ class VoiceOrdering {
                 // Show disambiguation
                 this.showDisambiguation(data.matches);
             } else {
-                // Single match - auto confirm
-                const match = data.matches[0];
-                this.selectedItemId = match.item.id;
+                const matches = data.matches;
                 
-                this.matchResult.className = 'match-result success';
-                this.matchResult.innerHTML = `
-                    <strong>✅ پیدا شد!</strong><br>
-                    مورد: <strong>${match.item.name}</strong><br>
-                    قیمت: ﷼${match.item.price.toLocaleString()}<br>
-                    تعداد: ${this.currentQuantity}<br>
-                    اطمینان: ${Math.round(match.score)}%
-                `;
-                
-                // Auto-add to cart
-                this.confirmOrder();
+                // ✅ Use for...of instead of forEach
+                for (const match of matches) {
+                    this.selectedItemId = match.item.id;
+                    this.currentQuantity = match.item.qty;
+                    this.matchResult.className = 'match-result success';
+                    this.matchResult.innerHTML = `
+                        <strong>✅ پیدا شد!</strong><br>
+                        مورد: <strong>${match.item.name}</strong><br>
+                        قیمت: ﷼${match.item.price.toLocaleString()}<br>
+                        تعداد: ${match.item.qty}<br>
+                        اطمینان: ${Math.round(match.score)}%
+                    `;
+                    this.matchResult.style.display = 'block';
+                    this.disambiguationContainer.innerHTML = '';
+                    this.matchActions.className = 'match-actions show';
+                    
+                    this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
+                    this.statusText.style.color = '#28a745';
+                    
+                    // ✅ Now await works properly
+                    await this.confirmOrder();
+
+                }
             }
         } else {
             // No match

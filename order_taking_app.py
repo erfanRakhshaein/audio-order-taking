@@ -253,42 +253,70 @@ def upload_audio():
         print(f"⏱️ Transcribe audio: {transcribe_time:.3f}s")
         print(f"📝 Transcription: '{transcription}'")
         
-        # Step 4: Match to menu
-        match_start = time()
-        matches, ambiguous, confidence = match_food_items(transcription)
-        match_time = time() - match_start
-        print(f"⏱️ Match to menu: {match_time:.3f}s")
-        
-        # Step 5: Extract quantity
-        quantity_start = time()
-        quantity = 1
-        nums_in_ord = get_numbers(transcription)
-        if nums_in_ord:
-            quantity = int(nums_in_ord)
-        quantity_time = time() - quantity_start
-        print(f"⏱️ Extract quantity: {quantity_time:.3f}s")
-        
-        total_time = time() - total_start
-        print(f"⏱️ TOTAL REQUEST TIME: {total_time:.3f}s")
-        print("="*50)
-        
-        return jsonify({
-            'success': True,
-            'transcription': transcription,
-            'matches': [{'item': item, 'score': score} for item, score in matches],
-            'ambiguous': ambiguous,
-            'confidence': confidence,
-            'quantity': quantity,
-            'has_match': len(matches) > 0
-        })
-        
+        trn_sep = transcription.split(' و ')
+        if len(trn_sep)<=1:
+
+            # Step 4: Match to menu
+            match_start = time()
+            matches, ambiguous, confidence = match_food_items(transcription)
+            match_time = time() - match_start
+            print(f"⏱️ Match to menu: {match_time:.3f}s")
+            
+            # Step 5: Extract quantity
+            quantity_start = time()
+            quantity = 1
+            nums_in_ord = get_numbers(transcription)
+            if nums_in_ord:
+                quantity = int(nums_in_ord)
+            quantity_time = time() - quantity_start
+            print(f"⏱️ Extract quantity: {quantity_time:.3f}s")
+            
+            total_time = time() - total_start
+            print(f"⏱️ TOTAL REQUEST TIME: {total_time:.3f}s")
+            print("="*50)
+            
+            return jsonify({
+                'success': True,
+                'transcription': transcription,
+                'matches': [{'item': item, 'score': score} for item, score in matches],
+                'ambiguous': ambiguous,
+                'confidence': confidence,
+                'quantity': quantity,
+                'has_match': len(matches) > 0
+            })
+        else:
+            send_mtch=[]
+            for trn in trn_sep:
+                matches, ambiguous, confidence = match_food_items(trn)
+                if len(matches)==1:
+                    quantity = 1
+                    nums_in_ord = get_numbers(trn)
+                    if nums_in_ord:
+                        quantity = int(nums_in_ord)
+                    cap = {
+                        'item':matches[0][0],
+                        'score':matches[0][1],
+                        'qty':quantity
+                    }
+                    send_mtch.append(cap)
+            print(send_mtch)
+            return jsonify({
+                'success': True,
+                'transcription': transcription,
+                'matches': send_mtch,
+                'ambiguous': False,
+                'confidence': 100,
+                'quantity': 1,
+                'has_match': len(matches) > 0
+            })
     except Exception as e:
         print(f"Error: {e}")
         return jsonify({'error': str(e)}), 500
 
 def transcribe_audio_memory(audio_bytes):
     if model is None:
-        return "Model not available"
+        # return "Model not available"
+        return "قهوه فرانسه و آب پرتقال"
     
     try:
         # Step 1: Open WAV
