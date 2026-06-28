@@ -311,6 +311,25 @@
             font-size: 12px;
             font-weight: 600;
         }
+
+        .menu-item {
+            transition: all 0.2s ease;
+        }
+
+        .menu-item:hover:not(.unavailable) {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+            border-color: #4facfe;
+        }
+
+        .menu-item:active:not(.unavailable) {
+            transform: scale(0.95);
+        }
+
+        .menu-item.unavailable {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
         
         .error {
             color: #dc3545;
@@ -760,20 +779,21 @@
                 <div id="errorDiv" class="error"></div>
             </div>
             
-            <div style="margin-top: 30px;">
-                <h3>📋 منو</h3>
-                <div class="menu-grid">
-                    {% for item in menu %}
-                    <div class="menu-item">
-                        <div class="name">{{ item.name }}</div>
-                        <div class="price">{{ item.price|format_price }}﷼</div>
-                        {% if not item.available and not item.occupied %}
-                        <div class="unavailable">❌ ناموجود</div>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
+            <div class="menu-grid">
+                {% for item in menu %}
+                <div class="menu-item {% if not item.available %}unavailable{% endif %}" 
+                    onclick="voiceOrder.orderMenuItem({{ item.id }})"
+                    data-item-id="{{ item.id }}"
+                    style="cursor: pointer; {% if not item.available %}opacity: 0.5; cursor: not-allowed;{% endif %}">
+                    <div class="name">{{ item.name }}</div>
+                    <div class="price">{{ item.price|format_price }}﷼</div>
+                    {% if not item.available %}
+                    <div class="unavailable">❌ ناموجود</div>
+                    {% endif %}
                 </div>
+                {% endfor %}
             </div>
+
         </div>
     </div>
 
@@ -1402,6 +1422,62 @@ async displayTranscription(text, data) {
             this.showError('خطا در خالی کردن سبد');
         }
     }
+
+// Add to VoiceOrdering class
+async orderMenuItem(itemId) {
+    console.log('📞 orderMenuItem called, itemId:', itemId);
+    
+    // Find the item in the menu
+    const item = this.getMenuItemById(itemId);
+    if (!item) {
+        this.showError('مورد مورد نظر پیدا نشد');
+        return;
+    }
+    
+    // Check availability
+    if (!item.available) {
+        this.showError('این مورد فعلا ناموجود میباشد');
+        return;
+    }
+    
+    // Set the selected item
+    this.selectedItemId = itemId;
+    this.currentQuantity = 1; // Default to 1, can be modified
+    
+    // Show quick feedback
+    this.matchResult.className = 'match-result success';
+    this.matchResult.innerHTML = `
+        <strong>✅ انتخاب شد: ${item.name}</strong><br>
+        قیمت: ﷼${item.price.toLocaleString()}<br>
+        تعداد: ${this.currentQuantity}
+    `;
+    this.matchResult.style.display = 'block';
+    this.matchActions.className = 'match-actions show';
+    this.confirmBtn.style.display = 'none'; // Hide confirm button since we auto-add
+    
+    this.statusText.textContent = `✅ ${item.name} به سبد اضافه شد!`;
+    this.statusText.style.color = '#28a745';
+    
+    // Auto-add to cart (no confirmation needed)
+    await this.confirmOrder();
+}
+
+// Helper method to get menu item by ID
+getMenuItemById(itemId) {
+    // Get the menu from the template data
+    const menuItems = document.querySelectorAll('.menu-item');
+    for (const el of menuItems) {
+        if (parseInt(el.dataset.itemId) === itemId) {
+            const name = el.querySelector('.name')?.textContent || '';
+            const priceText = el.querySelector('.price')?.textContent || '0';
+            const price = parseInt(priceText.replace(/[^0-9]/g, '')) || 0;
+            const available = !el.classList.contains('unavailable');
+            return { id: itemId, name, price, available };
+        }
+    }
+    return null;
+}
+
 
 }
 

@@ -43,7 +43,7 @@
         }
         
         .back-button {
-            background: #6c757d;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
             color: white;
             padding: 10px 20px;
             border: none;
@@ -143,9 +143,9 @@
         }
         
         .checkout-btn {
+            background: #6c757d;
             width: 100%;
             padding: 15px;
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
             color: white;
             border: none;
             border-radius: 12px;
@@ -216,7 +216,9 @@
         <div class="cart-panel">
             <div class="header">
                 <h1>🛒 سبد خرید</h1>
-                <a href="/" class="back-button">← بازگشت به سفارش</a>
+                <button class="back-button" id="checkoutBtn" {% if not cart %}disabled{% endif %}>
+                    💳 پرداخت و ثبت سفارش
+                </button>
             </div>
             
             <div id="errorDiv" class="error"></div>
@@ -244,9 +246,9 @@
                     <span class="total-amount">﷼{{ "{:,.0f}".format(total) }}</span>
                 </div>
                 
-                <button class="checkout-btn" id="checkoutBtn" {% if not cart %}disabled{% endif %}>
-                    💳 پرداخت و ثبت سفارش
-                </button>
+                
+                <button onclick="document.location='/';" class="checkout-btn">← بازگشت به سفارش</button>
+
                 
                 <!-- {% if cart %}
                 <button class="clear-cart-btn" onclick="clearCart()">
