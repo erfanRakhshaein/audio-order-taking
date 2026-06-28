@@ -34,7 +34,9 @@ else:
     model = Model(model_path)
     print("Vosk model loaded successfully")
 
-MENU = {}
+MENU = {
+    "foods":[]
+}
 
 
 TABLES = [
@@ -208,7 +210,9 @@ def match_food_items(transcription):
 
 @app.route('/')
 def index():
-    if not 'raw_token' in session:
+    ########################## #TOKEn
+
+    if not 'token' in session:
         RAW_TOKEN = request.args.get('token')
         try:
             token = decode_array(RAW_TOKEN)
@@ -218,8 +222,7 @@ def index():
             return jsonify({"success":False, "message":"token not set or is of invalid format"})
     else:
         try:
-            token = decode_array(session['raw_token'])
-            session['token']=token
+            token = session['token']
         except:
             return jsonify({"success":False, "message":"token not set or is of invalid format"})
         
@@ -238,20 +241,28 @@ def index():
         res = list_restaurant_desks(bu,CLERK_ID)  
         if res:
             TABLES=res
+        else:
+            return jsonify({"success":False, "message":"failed to read restaurant tables, might be an issue with the IP table"})
     elif SOFTWARE=='V1':
         res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
         if res:
             TABLES=res
-
-            
+        else:
+            return jsonify({"success":False, "message":"failed to read restaurant tables, might be an issue with the IP table"})
+        
     if SOFTWARE=='V3':
         res_rsp = list_restaurant_foods(bu,1)
         if res_rsp:
             MENU['foods'] = res_rsp
+        else:
+            return jsonify({"success":False, "message":"failed to read foods, might be an issue with the IP table"})
     elif SOFTWARE=='V1':
         res_rsp = list_v1_restaurant_foods(bu,RESTAURANT_CODE)
         if res_rsp:
             MENU['foods'] = res_rsp
+        else:
+            return jsonify({"success":False, "message":"failed to read foods, might be an issue with the IP table"})
+
     
     ##############################################
 
@@ -513,6 +524,13 @@ def remove_from_cart():
         print(f"Error removing from cart: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/empty_cart',methods=['GET'])
+def empty_cart():
+    if 'cart' in session:
+        session['cart']=[]
+    
+    return jsonify({"success":True, "message":"سبد خرید شما خالی شد"})
+
 @app.route('/checkout', methods=['POST'])
 def checkout():
     try:
@@ -529,6 +547,8 @@ def checkout():
         print(f"software is {SOFTWARE}")#LOG
         if SOFTWARE=='V1':
             restaurantResponse = register_cart(cart,RESTAURANT_CODE,WAITER_CODE,table)
+            if not restaurantResponse['success']:
+                raise Exception(restaurantResponse['message'])
         elif  SOFTWARE=='V3':
             print("now trying to send to v3")
             restaurantResponse = register_v3_cart(bu, 1, cart,RESTAURANT_CODE,WAITER_CODE,table)
@@ -543,6 +563,13 @@ def checkout():
         elapsed = time() - start_time
         print(f"⏱️ Checkout: {elapsed:.3f}s")
         
+        #################### do a full reset upon checkout
+        token=session['token']
+        session.clear()
+        session['token']=token
+        session.modified=True
+        ####################
+
         return jsonify({
             'success': True,
             'message': restaurantResponse['message'],
