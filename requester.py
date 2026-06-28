@@ -35,6 +35,9 @@ def make_token(clerk_id):
         # "password":"mahiat",
         "username":"helper_ai",
         "password":"helper_ai%(!1111ST@H*",
+        # "username":"voice_ordering",
+        # "password":"vo123456",
+
         "ClerkID":int(clerk_id),
         "timestamp":curr_time_formatted()
     }
@@ -145,14 +148,52 @@ def list_engineering_tasks(base_url, clerk_id, status=0, records_per_page=100, p
     rsp = requests.get(url, headers=headers)
     return rsp.json()
 
-def list_restaurant_foods(base_url, clerk_id, pda_id):
-    url = f"{base_url}/api/restaurant/rack/get-foods?RestaurantFoods_Pda_ID={pda_id}"
+def list_restaurant_foods(base_url, clerk_id):
+    try:
+        url = f"{base_url}/api/restaurant/rack/get-foods"
+        headers = {
+            "accept": "application/json",
+            "X-IP-Table-Authorization": make_token(clerk_id),
+        }
+        rsp = requests.get(url, headers=headers)
+        rsp = rsp.json()
+        foods=[]
+        for fd in rsp['data']['foods']:
+            food={
+                'id':fd['id'],
+                'available':fd['qty'],
+                'name':fd['food_name'],
+                'price':fd['price']
+            }
+            foods.append(food)
+
+        return foods
+
+    except:
+        return False
+
+def list_restaurant_desks(base_url, clerk_id):
+    url = f"{base_url}/api/restaurant/rack/get-desks"
     headers = {
         "accept": "application/json",
         "X-IP-Table-Authorization": make_token(clerk_id),
     }
     rsp = requests.get(url, headers=headers)
-    return rsp.json()
+    response = rsp.json()
+
+    if response['status']:
+        tables=[]
+        for tbl in response['data']['records']:
+            table={
+                "id":tbl['desk_number'],
+                "name":f"میز شماره {tbl['desk_number']}",
+                "status":'available' if tbl['occupy_status']==0 else 'occupied',
+                }
+            tables.append(table)
+        
+        return tables
+
+    return {'success':False}
 #____________________________________________________________________READ REPORTS (META DATA)
 def read_occupancy_percentage(base_url,clerk_id,from_date, to_date):
     url = f"{base_url}/api/reservation/reports/occupancy?from_date={from_date}&to_date={to_date}&page=1"
@@ -243,23 +284,26 @@ def list_v1_restaurant_foods(base_url, restaurant_id):
     return response
 
 def list_v1_restaurant_tables(base_url,restaurant_id):
-    url = f"{base_url}/hotel/agency/api/restaurant/app.php"
-    raw_string = "miriumertu"
-    password = generate_password(raw_string)
-    body = {"user": "bakold", 
-        "pass": password,
-        "action":"desk_list",
-        "restaurant_id":restaurant_id
-        }
-    response = requests.post(url, data=body)
-    response = response.json()
-    if response["success"]:
-        for pos, row in enumerate(response["result"]):
-            response["result"][pos]["id"] = int(row['id'])
-            response["result"][pos]["name"] = f"میز شماره {row['id']}"
-            response["result"][pos]["status"] = 'occupied' if row['status']=='1' else 'available'
-            # response["result"][pos]["status"] = 'available'
-    return response
+    try:
+        url = f"{base_url}/hotel/agency/api/restaurant/app.php"
+        raw_string = "miriumertu"
+        password = generate_password(raw_string)
+        body = {"user": "bakold", 
+            "pass": password,
+            "action":"desk_list",
+            "restaurant_id":restaurant_id
+            }
+        response = requests.post(url, data=body)
+        response = response.json()
+        if response["success"]:
+            for pos, row in enumerate(response["result"]):
+                response["result"][pos]["id"] = int(row['id'])
+                response["result"][pos]["name"] = f"میز شماره {row['id']}"
+                response["result"][pos]["status"] = 'occupied' if row['status']=='1' else 'available'
+                # response["result"][pos]["status"] = 'available'
+        return response
+    except:
+        return {"success":False}
 
 
 def register_order(base_url, body):
@@ -293,12 +337,92 @@ def register_cart(cart,restaurant,waiter,table):
 
     return register_order(locla_bu,bdy)
     
+def register_v3_cart(base_url,clerk_id,cart,restaurant,waiter,table):
+    url = f"{base_url}/api/restaurant/rack/store-bonn"
+    foods=[]
+    for fd in cart:
+        food={
+            "id":fd['id'],
+            "food_id":fd['id'],
+            "count":fd['quantity'],
+            "price_with_discount":fd['price'],
+            "price":fd['price'],
+            "sum_price":fd['price'],
+            "service":0,
+            "discount_club":0,
+            "discount_manager":0,
+            "tax":0,
+
+        }
+        foods.append(food)
+
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(int(clerk_id))
+    }
+
+    body={"send_type_kind":"indoor",
+        "settlement_target_kind":None,
+        "settlement_target_id":None,
+        "foods":foods,
+        "carrier_id":None,
+        "desk_number":table,
+        "guests_count":None,
+        "description":None,
+        "serve_time":None,
+        "is_apply_tax":True,
+        "is_apply_service":True,
+        "tip_amount":None,
+        "address":None,
+        "phone":None,
+        "applied_discount_percent":None,
+        "discount_type":1,
+        "discount_value":None,
+        "discount_license_number":None,
+        "discount_manager_id":None,
+        "credit_tip":None,
+        "cash_amount":None,
+        "pos_amount":None,
+        "pos_bank_id":None,
+        "pos_card_number":None,
+        "pos_reference":None,
+        "is_tour_closed":0,
+        "partner_tin":None,
+        "is_show_final_check":None,
+        "RestaurantDesk_Index":None
+        }
+    rsp = requests.post(url,json=body, headers=headers)
+    return rsp.json()
+
+
+
+#____________________________________________________________specific to voice ordering
+func_mapping = {
+    "get_tables":{
+        "V1":list_v1_restaurant_tables,
+        "V3":list_restaurant_desks
+    },
+    "get_foods":{
+        "V1":list_v1_restaurant_foods,
+        "V3":list_restaurant_foods
+    }
+}
+def api_call(version, operation, args):
+    return func_mapping[operation][version](*args)
+
+
 
 
 if __name__=="__main__":
     import json
     url="https://hotel.alahms.com"
     hotel_url = "http://api.asacrs.com:10020" # aban
-    bu = "http://217.219.71.138:40271" #aban
+    bu = "http://10.1.3.35:8882" #aban
     locla_bu="http://127.0.0.1"
-    print(list_v1_restaurant_tables(locla_bu,2))
+    # res = list_restaurant_foods(bu,1)
+    # res = list_restaurant_desks(bu,1)
+    res = api_call('V3','get_tables',(bu,1))
+    # res = list_v1_restaurant_foods(locla_bu,1)
+    with open('OUT','w',encoding='utf8')as file:
+        file.write(json.dumps(res, indent=4))
+

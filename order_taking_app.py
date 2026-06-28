@@ -3,6 +3,7 @@ RESTAURANT_NAME="کافی شاپ"
 WAITER_CODE=70
 WAITER_NAME="آقای سالاری"
 bu = "http://172.16.151.87"
+SOFTWARE='V3'
 
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 import os
@@ -15,8 +16,9 @@ from thefuzz import fuzz, process
 from collections import defaultdict
 from w2n import get_numbers
 from time import time
-from requester import list_v1_restaurant_foods, register_cart, list_v1_restaurant_tables
+from requester import *
 from utils import read_env_file
+from enc import decode_array
 
 ENV=read_env_file()
 
@@ -33,9 +35,6 @@ else:
     print("Vosk model loaded successfully")
 
 MENU = {}
-res_rsp = list_v1_restaurant_foods(bu,2)
-if res_rsp['success']:
-    MENU['foods'] = res_rsp['result']
 
 
 TABLES = [
@@ -48,9 +47,9 @@ TABLES = [
         {"id": 7, "name": "میز ۷", "status": "available"},
         {"id": 8, "name": "میز ۸", "status": "occupied"},
     ]
-res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
-if res['success']:
-    TABLES=res["result"]
+# res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
+# if res['success']:
+#     TABLES=res["result"]
 
 QUANTITY_KEYWORDS = {
     'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
@@ -209,6 +208,53 @@ def match_food_items(transcription):
 
 @app.route('/')
 def index():
+    if not 'raw_token' in session:
+        RAW_TOKEN = request.args.get('token')
+        try:
+            token = decode_array(RAW_TOKEN)
+            session['token']=token
+            session['raw_token']=RAW_TOKEN
+        except:
+            return jsonify({"success":False, "message":"token not set or is of invalid format"})
+    else:
+        try:
+            token = decode_array(session['raw_token'])
+            session['token']=token
+        except:
+            return jsonify({"success":False, "message":"token not set or is of invalid format"})
+        
+    print(token)
+    ########################## FILLOUT DATA
+    global SOFTWARE,CLERK_ID,bu,RESTAURANT_CODE,WAITER_CODE,RESTAURANT_NAME,WAITER_NAME
+    CLERK_ID=token['clerk']['id']
+    RESTAURANT_CODE=token['restaurant']['id']
+    RESTAURANT_NAME=token['restaurant']['name']
+    WAITER_CODE=token['waiter']['id']
+    WAITER_NAME=token['waiter']['name']
+    bu=token['base_url']
+    SOFTWARE=token['software']
+
+    if SOFTWARE=='V3':
+        res = list_restaurant_desks(bu,CLERK_ID)  
+        if res:
+            TABLES=res
+    elif SOFTWARE=='V1':
+        res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
+        if res:
+            TABLES=res
+
+            
+    if SOFTWARE=='V3':
+        res_rsp = list_restaurant_foods(bu,1)
+        if res_rsp:
+            MENU['foods'] = res_rsp
+    elif SOFTWARE=='V1':
+        res_rsp = list_v1_restaurant_foods(bu,RESTAURANT_CODE)
+        if res_rsp:
+            MENU['foods'] = res_rsp
+    
+    ##############################################
+
     if 'cart' not in session:
         session['cart'] = []
     select_table=0
@@ -274,8 +320,7 @@ def upload_audio():
             total_time = time() - total_start
             print(f"⏱️ TOTAL REQUEST TIME: {total_time:.3f}s")
             print("="*50)
-            
-            return jsonify({
+            RET={
                 'success': True,
                 'transcription': transcription,
                 'matches': [{'item': item, 'score': score} for item, score in matches],
@@ -283,7 +328,9 @@ def upload_audio():
                 'confidence': confidence,
                 'quantity': quantity,
                 'has_match': len(matches) > 0
-            })
+            }
+            with open('OUT','w')as file:
+                file.write(json.dumps(RET))
         else:
             send_mtch=[]
             for trn in trn_sep:
@@ -299,7 +346,7 @@ def upload_audio():
                         'qty':quantity
                     }
                     send_mtch.append(cap)
-            return jsonify({
+            RET={
                 'success': True,
                 'transcription': transcription,
                 'matches': send_mtch,
@@ -307,14 +354,18 @@ def upload_audio():
                 'confidence': 100,
                 'quantity': 1,
                 'has_match': len(matches) > 0
-            })
+            }
+            with open('OUT','w')as file:
+                file.write(json.dumps(RET))
+        return jsonify(RET)
     except Exception as e:
         print(f"Error: {e}")
         return jsonify({'error': str(e)}), 500
 
 def transcribe_audio_memory(audio_bytes):
     if model is None:
-        return "Model not available"
+        # return "Model not available"
+        return input("type the input instead ")
         # return "قهوه فرانسه و آب پرتقال"
     
     try:
@@ -421,7 +472,7 @@ def add_to_cart():
             'name': item['name'],
             'price': int(item['price']),  # Ensure integer
             'quantity': quantity,
-            'unit': item['unit']
+            # 'unit': item['unit']
         })
         session.modified = True
         
@@ -474,11 +525,17 @@ def checkout():
         # Ensure all values are integers for calculation
         total = sum(int(item.get('price', 0)) * int(item.get('quantity', 0)) for item in cart)
         table=session['selected_table']
-        
-        restaurantResponse = register_cart(cart,RESTAURANT_CODE,WAITER_CODE,table)
 
-        if not restaurantResponse['success']:
-            raise Exception(restaurantResponse['message'])
+        print(f"software is {SOFTWARE}")#LOG
+        if SOFTWARE=='V1':
+            restaurantResponse = register_cart(cart,RESTAURANT_CODE,WAITER_CODE,table)
+        elif  SOFTWARE=='V3':
+            print("now trying to send to v3")
+            restaurantResponse = register_v3_cart(bu, 1, cart,RESTAURANT_CODE,WAITER_CODE,table)
+            with open('OUT','w',encoding='utf8')as file:
+                file.write(json.dumps(restaurantResponse,indent=2))
+            if not restaurantResponse['status']:
+                raise Exception(restaurantResponse['message'])
 
         session['cart'] = []
         session.modified = True

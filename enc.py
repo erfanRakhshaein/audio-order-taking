@@ -53,7 +53,7 @@ def encode_array(data, secret_key: str) -> str:
     return base64.b64encode(iv + hmac_digest + encrypted).decode()
 
 
-def decode_array(encoded: str, secret_key: str):
+def decode_array(encoded: str, secret_key: str = secret_key):
     # Replace spaces with "+" and base64 decode
     encoded = encoded.replace(" ", "+")
     try:

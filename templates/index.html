@@ -1158,11 +1158,18 @@ async displayTranscription(text, data) {
             this.showDisambiguation(data.matches);
         } else {
             const matches = data.matches;
+            const mtch_count = matches.length;
             
+            if(mtch_count<=1){ 
+                this.currentQuantity=data.quantity;
+                this.selectedItemId=data.matches[0].item.id;
+            }
             // ✅ Use for...of instead of forEach
             for (const match of matches) {
                 this.selectedItemId = match.item.id;
-                this.currentQuantity = match.qty;
+                if(mtch_count>1){
+                    this.currentQuantity = match.qty;
+                }
                 this.matchResult.className = 'match-result success';
                 this.matchResult.innerHTML = `
                     <strong>✅ پیدا شد!</strong><br>
