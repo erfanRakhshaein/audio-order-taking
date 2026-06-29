@@ -78,6 +78,7 @@ def convert_bonn_to_cart(bonn):
             'name': food['name'],
             'price': int(food['price']), 
             'quantity': food['count'],
+            'from_bonn':True
         })
     return cart
 

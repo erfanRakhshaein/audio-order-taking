@@ -184,7 +184,8 @@ def list_restaurant_foods(base_url, clerk_id):
                 'id':fd['id'],
                 'available':fd['qty'],
                 'name':fd['food_name'],
-                'price':fd['price']
+                'price':fd['price'],
+                'from_bonn':False
             }
             foods.append(food)
 

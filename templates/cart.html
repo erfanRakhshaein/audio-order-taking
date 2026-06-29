@@ -296,7 +296,6 @@
         }
         
         async function checkout() {
-            if (!confirm('آیا برای ثبت سفارش خود اطمینان دارید؟')) return;
             
             try {
                 const response = await fetch('/checkout', {
@@ -306,7 +305,6 @@
                 const data = await response.json();
                 
                 if (data.success) {
-                    alert(`✅ سفارش با موفقیت ثبت شد!\nمجموع: ﷼${data.total.toLocaleString()}`);
                     window.location.href = '/';
                 } else {
                     showError(data.error || 'خطا در ثبت نهایی');

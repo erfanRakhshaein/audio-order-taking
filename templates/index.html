@@ -808,7 +808,7 @@ class VoiceOrdering {
         this.currentQuantity = 1;
         this.selectedItemId = null;
         this.isAmbiguous = false;
-        
+        this.currentFromBonn = false;
         this.recordBtn = document.getElementById('recordBtn');
         this.statusText = document.getElementById('statusText');
         this.transcriptionBox = document.getElementById('transcriptionBox');
@@ -1207,7 +1207,7 @@ async displayTranscription(text, data) {
                 this.matchResult.style.display = 'block';
                 this.disambiguationContainer.innerHTML = '';
                 this.matchActions.className = 'match-actions show';
-                
+                this.currentFromBonn = match.item.from_bonn;
                 this.statusText.textContent = '✅ سفارش شناسایی شد، لطفا بررسی کنید.';
                 this.statusText.style.color = '#28a745';
                 
@@ -1320,7 +1320,8 @@ async displayTranscription(text, data) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     item_id: this.selectedItemId,
-                    quantity: this.currentQuantity
+                    quantity: this.currentQuantity,
+                    from_bonn:this.currentFromBonn
                 })
             });
             
@@ -1423,7 +1424,6 @@ async displayTranscription(text, data) {
         }
     }
 
-// Add to VoiceOrdering class
 async orderMenuItem(itemId) {
     console.log('📞 orderMenuItem called, itemId:', itemId);
     
@@ -1457,6 +1457,7 @@ async orderMenuItem(itemId) {
     
     this.statusText.textContent = `✅ ${item.name} به سبد اضافه شد!`;
     this.statusText.style.color = '#28a745';
+    this.currentFromBonn = item.from_bonn;
     
     // Auto-add to cart (no confirmation needed)
     await this.confirmOrder();
