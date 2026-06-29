@@ -761,8 +761,12 @@
                     <span class="status">شروع</span>
                 </button>
                 
-                <div id="statusText" class="status-text">جهت سفارش روی میکروفون کلیک کنید...</div>
-                
+                <div id="statusText" class="status-text">جهت سفارش کلید را نگه دارید...</div>
+                <div class="match-result info" style="display: block; margin-top: 5px; padding: 8px 15px; font-size: 13px;">
+                    💡 نکته: برای سفارش بیش از یک مورد، سفارش های خود را با <strong>« و »</strong> از هم جدا کنید
+                    <br>
+                    مثال: قهوه فرانسه <strong> و </strong> چای قوری بزرگ
+                </div>
                 <div id="transcriptionBox" class="transcription-box placeholder">
                     جستجوی شما اینجا ظاهر خواهد شد
                 </div>
@@ -1696,11 +1700,9 @@ class TableSelector {
         .then(data => {
             if (data.success) {
                 console.log('Table saved to session:', data);
+                window.updateCartBadge();
             }
-            if(data.active_table_bonn){
-                this.loadCartCount();
                 
-            }
         })
         .catch(error => {
             console.error('Error saving table:', error);
@@ -1761,6 +1763,24 @@ function playNotification(mode="ok") {
   audio.play().catch(err => console.error('Could not play sound:', err));
   
 }
+
+
+async function updateCartBadge() {
+    try {
+        const response = await fetch('/get_cart');
+        const data = await response.json();
+        const badge = document.getElementById('cartBadge');
+        if (badge) {
+            const count = data.cart.reduce((sum, item) => sum + item.quantity, 0);
+            badge.textContent = count;
+            badge.style.display = count > 0 ? 'inline' : 'none';
+        }
+    } catch (error) {
+        console.error('Error updating cart badge:', error);
+    }
+}
+
+window.updateCartBadge = updateCartBadge;
     </script>
 </body>
 </html>

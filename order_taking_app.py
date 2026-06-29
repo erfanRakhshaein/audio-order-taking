@@ -631,7 +631,12 @@ def select_table():
         data = request.json
         table_id = data.get('table_id')
         
-        if table_id:
+        if table_id :
+            if 'selected_table' in session:
+                if session['selected_table']==table_id:
+                    return jsonify({'success': True, 'table_id': table_id, 'active_table_bonn':[]})
+
+                
             print("table id was set")#LOG
             TABLES=session['tables']
             tbl = [t for t in TABLES if t['id']==table_id]
@@ -650,13 +655,12 @@ def select_table():
                 print(active_table_bonn)
 
                 if active_table_bonn:
-                    print("has active bonn")#LOG
+                    cart = convert_bonn_to_cart(active_table_bonn)
                     if 'cart' not in session:
                         session['cart']=[]
-                    cart = convert_bonn_to_cart(active_table_bonn)
-                    with open('OUT','w')as file:
-                        file.write(json.dumps(cart))
-                    session['cart']=cart
+                        session['cart']=cart
+                    else:
+                        session['cart']=session['cart']+cart
                 else:
                     session['cart']=[]
 

@@ -67,6 +67,7 @@
             align-items: center;
             padding: 15px 0;
             border-bottom: 1px solid #e9ecef;
+            transition: all 0.2s ease;
         }
         
         .cart-item:last-child {
@@ -109,6 +110,68 @@
         
         .cart-item .remove-btn:hover {
             background: #f8d7da;
+        }
+        
+        /* ========== FROM BONN STYLES ========== */
+        .cart-item.from-bonn {
+            background: #fff3cd;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 5px 0;
+            border: 2px solid #ffc107;
+            position: relative;
+        }
+        
+        .cart-item.from-bonn .item-name {
+            color: #856404;
+        }
+        
+        .cart-item.from-bonn .item-details {
+            color: #856404;
+        }
+        
+        .cart-item.from-bonn .item-price {
+            color: #856404;
+        }
+        
+        .cart-item.from-bonn .bonn-badge {
+            display: inline-block;
+            background: #ffc107;
+            color: #856404;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 20px;
+            margin-right: 10px;
+            text-transform: uppercase;
+        }
+        
+        .cart-item.from-bonn .remove-btn {
+            display: none;
+        }
+        
+        .cart-item.from-bonn .lock-icon {
+            color: #856404;
+            font-size: 16px;
+            margin-right: 8px;
+        }
+        
+        /* ========== BONN SECTION HEADER ========== */
+        .bonn-section-header {
+            background: #ffc107;
+            color: #856404;
+            padding: 10px 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .bonn-section-header .icon {
+            font-size: 18px;
         }
         
         .cart-empty {
@@ -208,6 +271,12 @@
                 flex-direction: column;
                 gap: 10px;
             }
+            
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: stretch;
+            }
         }
     </style>
 </head>
@@ -225,16 +294,53 @@
             
             <div id="cartItems">
                 {% if cart %}
+                    {% set regular_items = [] %}
+                    {% set bonn_items = [] %}
+                    
                     {% for item in cart %}
-                    <div class="cart-item">
-                        <div class="item-info">
-                            <div class="item-name">{{ item.name }}</div>
-                            <div class="item-details">{{ item.quantity }} × ﷼{{ "{:,.0f}".format(item.price) }}</div>
-                        </div>
-                        <div class="item-price">﷼{{ "{:,.0f}".format(item.price * item.quantity) }}</div>
-                        <button class="remove-btn" onclick="removeItem({{ item.id }})">✕</button>
-                    </div>
+                        {% if item.from_bonn %}
+                            {% set _ = bonn_items.append(item) %}
+                        {% else %}
+                            {% set _ = regular_items.append(item) %}
+                        {% endif %}
                     {% endfor %}
+                    
+                    <!-- Regular Items -->
+                    {% if regular_items %}
+                        {% for item in regular_items %}
+                        <div class="cart-item">
+                            <div class="item-info">
+                                <div class="item-name">{{ item.name }}</div>
+                                <div class="item-details">{{ item.quantity }} × ﷼{{ "{:,.0f}".format(item.price) }}</div>
+                            </div>
+                            <div class="item-price">﷼{{ "{:,.0f}".format(item.price * item.quantity) }}</div>
+                            <button class="remove-btn" onclick="removeItem({{ item.id }})">✕</button>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                    
+                    <!-- Bonn Items Section -->
+                    {% if bonn_items %}
+                        <!-- <div class="bonn-section-header">
+                            <span class="icon">🏷️</span>
+                            <span>اقلام از بن (غیرقابل حذف)</span>
+                        </div> -->
+                        {% for item in bonn_items %}
+                        <div class="cart-item from-bonn">
+                            <div class="item-info">
+                                <div class="item-name">
+                                    <span class="lock-icon">🔒</span>
+                                    {{ item.name }}
+                                    <span class="bonn-badge">بن</span>
+                                </div>
+                                <div class="item-details">{{ item.quantity }} × ﷼{{ "{:,.0f}".format(item.price) }}</div>
+                            </div>
+                            <div class="item-price">﷼{{ "{:,.0f}".format(item.price * item.quantity) }}</div>
+                            <span style="font-size: 14px; color: #856404; font-weight: 500;">ثابت</span>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                    
                 {% else %}
                     <div class="cart-empty">🛒 سبد خرید شما خالی است</div>
                 {% endif %}
@@ -246,22 +352,29 @@
                     <span class="total-amount">﷼{{ "{:,.0f}".format(total) }}</span>
                 </div>
                 
-                
                 <button onclick="document.location='/';" class="checkout-btn">← بازگشت به سفارش</button>
-
-                
-                <!-- {% if cart %}
-                <button class="clear-cart-btn" onclick="clearCart()">
-                    🗑️ خالی کردن سبد
-                </button>
-                {% endif %} -->
             </div>
         </div>
     </div>
 
     <script>
         async function removeItem(itemId) {
-            if (!confirm('آیا از حذف این مورد اطمینان دارید؟')) return;
+            // Check if the item is from bonn before allowing removal
+            const cartItems = document.querySelectorAll('.cart-item');
+            for (const el of cartItems) {
+                if (el.classList.contains('from-bonn')) {
+                    const removeBtn = el.querySelector('.remove-btn');
+                    if (removeBtn) {
+                        const id = parseInt(removeBtn.getAttribute('onclick').match(/\d+/)[0]);
+                        if (id === itemId) {
+                            showError('❌ این مورد از بن است و قابل حذف نمی‌باشد');
+                            return;
+                        }
+                    }
+                }
+            }
+            
+            //if (!confirm('آیا از حذف این مورد اطمینان دارید؟')) return;
             
             try {
                 const response = await fetch('/remove_from_cart', {
@@ -283,9 +396,16 @@
         }
         
         async function clearCart() {
+            // Check if there are any bonn items
+            const bonnItems = document.querySelectorAll('.cart-item.from-bonn');
+            if (bonnItems.length > 0) {
+                showError('❌ سبد شامل اقلام از بن است که قابل حذف نمی‌باشند');
+                return;
+            }
+            
             if (!confirm('آیا از خالی کردن کامل سبد اطمینان دارید؟')) return;
             
-            const items = document.querySelectorAll('.cart-item');
+            const items = document.querySelectorAll('.cart-item:not(.from-bonn)');
             for (const item of items) {
                 const removeBtn = item.querySelector('.remove-btn');
                 if (removeBtn) {
@@ -296,7 +416,6 @@
         }
         
         async function checkout() {
-            
             try {
                 const response = await fetch('/checkout', {
                     method: 'POST'
