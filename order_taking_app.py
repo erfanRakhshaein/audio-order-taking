@@ -2,7 +2,7 @@ RESTAURANT_CODE=2
 RESTAURANT_NAME="کافی شاپ"
 WAITER_CODE=70
 WAITER_NAME="آقای سالاری"
-bu = "http://172.16.151.87"
+bu = "http://127.0.0.1"
 SOFTWARE='V3'
 
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
@@ -644,7 +644,7 @@ def select_table():
                 print("table id was valid")#LOG
                 tbl=tbl[0]
                 print(tbl)#LOG
-                bu="http://10.1.3.35:8882"
+                bu=session['base_url']
                 active_table_bonn=view_v3_bonn(bu,1,tbl['RestaurantBonnID'])
                 print(active_table_bonn)#LOG
                 if active_table_bonn and active_table_bonn['status']:
