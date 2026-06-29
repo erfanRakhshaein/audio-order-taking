@@ -5,6 +5,27 @@ import hashlib
 import base64
 import phpserialize
 
+
+def convert_cart_bonnFoods(cart):
+    foods=[]
+    for fd in cart:
+        food={
+            "id":fd['id'],
+            "food_id":fd['id'],
+            "count":fd['quantity'],
+            "price_with_discount":fd['price'],
+            "price":fd['price'],
+            "sum_price":fd['price'],
+            "service":0,
+            "discount_club":0,
+            "discount_manager":0,
+            "tax":0,
+
+        }
+        foods.append(food)
+    return foods
+
+
 def generate_password(raw_string):
     """
     Generate password following the chain:
@@ -179,8 +200,7 @@ def list_restaurant_desks(base_url, clerk_id):
         "X-IP-Table-Authorization": make_token(clerk_id),
     }
     rsp = requests.get(url, headers=headers)
-    response = rsp.json()
-
+    response=rsp.json()
     if response['status']:
         tables=[]
         for tbl in response['data']['records']:
@@ -188,6 +208,7 @@ def list_restaurant_desks(base_url, clerk_id):
                 "id":tbl['desk_number'],
                 "name":f"میز شماره {tbl['desk_number']}",
                 "status":'available' if tbl['occupy_status']==0 else 'occupied',
+                "RestaurantBonnID":tbl['RestaurantBonnID']
                 }
             tables.append(table)
         
@@ -395,7 +416,60 @@ def register_v3_cart(base_url,clerk_id,cart,restaurant,waiter,table):
     return rsp.json()
 
 
+def edit_v3_bonn(base_url,clerk_id,bonn,cart,table):
+    url = f"{base_url}/api/restaurant/rack/update-bonn/{str(bonn)}"
 
+
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(int(clerk_id))
+    }
+    body={
+        "send_type_kind": "indoor",
+        "settlement_target_kind": "",
+        "settlement_target_id": 0,
+        "foods": convert_cart_bonnFoods(cart),
+        "carrier_id": None,
+        "desk_number": table,
+        "guests_count": 0,
+        "description": "",
+        "serve_time": None,
+        "is_apply_tax": True,
+        "is_apply_service": True,
+        "tip_amount": 0,
+        "address": "",
+        "phone": "",
+        "applied_discount_percent": None,
+        "discount_type": 1,
+        "discount_value": "0",
+        "discount_license_number": None,
+        "discount_manager_id": None,
+        "credit_tip": None,
+        "cash_amount": None,
+        "pos_amount": None,
+        "pos_bank_id": None,
+        "pos_card_number": None,
+        "pos_reference": None,
+        "is_tour_closed": 0,
+        "partner_tin": None,
+        "is_show_final_check": 0,
+        "RestaurantDesk_Index": 0
+        }
+    with open('OUT','w') as file:
+        file.write(str(body))
+    rsp = requests.put(url,headers=headers, json=body)
+    print(rsp.text)
+    return rsp.json()
+
+def view_v3_bonn(base_url,clerk_id,bonn):
+    headers={
+        'accept': 'application/json',
+        'X-IP-Table-Authorization':make_token(int(clerk_id))
+    }
+
+    url=f"{base_url}/api/restaurant/rack/get-bonn?bonn_id={bonn}"
+    rsp = requests.get(url,headers=headers)
+    return rsp.json()
 #____________________________________________________________specific to voice ordering
 func_mapping = {
     "get_tables":{
@@ -419,10 +493,16 @@ if __name__=="__main__":
     hotel_url = "http://api.asacrs.com:10020" # aban
     bu = "http://10.1.3.35:8882" #aban
     locla_bu="http://127.0.0.1"
+    cb_url=  "http://10.1.3.35:8882/api/restaurant/rack/calculate-bonn"
+
+    Bonn = '637844'
+
     # res = list_restaurant_foods(bu,1)
-    # res = list_restaurant_desks(bu,1)
-    res = api_call('V3','get_tables',(bu,1))
-    # res = list_v1_restaurant_foods(locla_bu,1)
+    res = edit_v3_bonn(bu,1,Bonn,None)
+    # res = api_call('V3','get_tables',(bu,1))
+    # res = list_v1_restaurant_foods(locla_bu,1)   
+    # res = view_v3_bonn(bu,1,Bonn)
+    
     with open('OUT','w',encoding='utf8')as file:
         file.write(json.dumps(res, indent=4))
 

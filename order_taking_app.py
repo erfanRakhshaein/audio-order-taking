@@ -69,6 +69,19 @@ def format_price(value):
         return value
 app.jinja_env.filters['format_price'] = format_price
 
+def convert_bonn_to_cart(bonn):
+    foods = bonn['foods']
+    cart=[]
+    for food in foods:
+        cart.append({
+            'id': food['id'],
+            'name': food['name'],
+            'price': int(food['price']), 
+            'quantity': food['count'],
+        })
+    return cart
+
+
 def match_food_items(transcription):
     """
     Match transcribed text to menu items with proper disambiguation
@@ -236,17 +249,23 @@ def index():
     WAITER_NAME=token['waiter']['name']
     bu=token['base_url']
     SOFTWARE=token['software']
+    ############################################# UPDATE SESSION
+    session['base_url']=token['base_url']
+    session['software']=token['software']
+    #############################################
 
     if SOFTWARE=='V3':
         res = list_restaurant_desks(bu,CLERK_ID)  
         if res:
             TABLES=res
+            session['tables']=res
         else:
             return jsonify({"success":False, "message":"failed to read restaurant tables, might be an issue with the IP table"})
     elif SOFTWARE=='V1':
         res = list_v1_restaurant_tables(bu,RESTAURANT_CODE)
         if res:
             TABLES=res
+            session['tables']=res
         else:
             return jsonify({"success":False, "message":"failed to read restaurant tables, might be an issue with the IP table"})
         
@@ -340,8 +359,7 @@ def upload_audio():
                 'quantity': quantity,
                 'has_match': len(matches) > 0
             }
-            with open('OUT','w')as file:
-                file.write(json.dumps(RET))
+
         else:
             send_mtch=[]
             for trn in trn_sep:
@@ -366,8 +384,7 @@ def upload_audio():
                 'quantity': 1,
                 'has_match': len(matches) > 0
             }
-            with open('OUT','w')as file:
-                file.write(json.dumps(RET))
+
         return jsonify(RET)
     except Exception as e:
         print(f"Error: {e}")
@@ -543,17 +560,23 @@ def checkout():
         # Ensure all values are integers for calculation
         total = sum(int(item.get('price', 0)) * int(item.get('quantity', 0)) for item in cart)
         table=session['selected_table']
-
+        SOFTWARE=session['software']
         print(f"software is {SOFTWARE}")#LOG
-        if SOFTWARE=='V1':
+        if SOFTWARE=='V1':                
             restaurantResponse = register_cart(cart,RESTAURANT_CODE,WAITER_CODE,table)
             if not restaurantResponse['success']:
                 raise Exception(restaurantResponse['message'])
         elif  SOFTWARE=='V3':
-            print("now trying to send to v3")
-            restaurantResponse = register_v3_cart(bu, 1, cart,RESTAURANT_CODE,WAITER_CODE,table)
-            with open('OUT','w',encoding='utf8')as file:
-                file.write(json.dumps(restaurantResponse,indent=2))
+            if 'active_bonn_id' in session:
+                print(f"already has a bonn:  {session['active_bonn_id']} , editing")#LOG
+                restaurantResponse = edit_v3_bonn(session['base_url'],
+                                                  session['token']['clerk']['id'],
+                                                  session['active_bonn_id'],
+                                                  cart,
+                                                  table)
+                print(restaurantResponse)#LOG
+            else:
+                restaurantResponse = register_v3_cart(bu, 1, cart,RESTAURANT_CODE,WAITER_CODE,table)
             if not restaurantResponse['status']:
                 raise Exception(restaurantResponse['message'])
 
@@ -608,9 +631,38 @@ def select_table():
         table_id = data.get('table_id')
         
         if table_id:
-            session['selected_table'] = table_id
-            session.modified = True
-            return jsonify({'success': True, 'table_id': table_id})
+            print("table id was set")#LOG
+            TABLES=session['tables']
+            tbl = [t for t in TABLES if t['id']==table_id]
+            if len(tbl)==1:
+                print("table id was valid")#LOG
+                tbl=tbl[0]
+                print(tbl)#LOG
+                bu="http://10.1.3.35:8882"
+                active_table_bonn=view_v3_bonn(bu,1,tbl['RestaurantBonnID'])
+                print(active_table_bonn)#LOG
+                if active_table_bonn and active_table_bonn['status']:
+                    active_table_bonn=active_table_bonn['data']['bonn']
+                    session['active_bonn_id']=active_table_bonn['id']
+                else:
+                    active_table_bonn=None
+                print(active_table_bonn)
+
+                if active_table_bonn:
+                    print("has active bonn")#LOG
+                    if 'cart' not in session:
+                        session['cart']=[]
+                    cart = convert_bonn_to_cart(active_table_bonn)
+                    with open('OUT','w')as file:
+                        file.write(json.dumps(cart))
+                    session['cart']=cart
+                else:
+                    session['cart']=[]
+
+
+                session['selected_table'] = table_id
+                session.modified = True
+                return jsonify({'success': True, 'table_id': table_id, 'active_table_bonn':active_table_bonn})
         
         return jsonify({'error': 'No table ID provided'}), 400
         

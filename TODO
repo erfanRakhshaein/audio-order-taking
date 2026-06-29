@@ -21,3 +21,4 @@
 1. funny bug: saying just kebab will get you ceasor salad
 2. when more than one choice, clicking is not selecting the item ✅
 - empty shopping cart button does not work
+- tables with more than one active bonn are not selected properly

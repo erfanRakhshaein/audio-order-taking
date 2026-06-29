@@ -1696,6 +1696,10 @@ class TableSelector {
             if (data.success) {
                 console.log('Table saved to session:', data);
             }
+            if(data.active_table_bonn){
+                this.loadCartCount();
+                
+            }
         })
         .catch(error => {
             console.error('Error saving table:', error);
